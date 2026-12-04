@@ -38,7 +38,9 @@ export function exportTransactionsToCSV(
   getCategoryLabel: (categoryId: string | null) => string,
   getAccountLabel: (accountId: string | null) => string
 ): void {
-  const headers = ['Date', 'Type', 'Amount', 'Currency', 'Amount (Base)', 'Category', 'Account', 'To Account', 'Note', 'Status']
+  // Subcategory sits next to its category; Paid by is filled only for phantom expenses
+  // (paid by someone else, so no account)
+  const headers = ['Date', 'Type', 'Amount', 'Currency', 'Amount (Base)', 'Category', 'Subcategory', 'Account', 'To Account', 'Note', 'Status', 'Paid by']
   const rows = transactions.map((t) => [
     t.date,
     t.type,
@@ -46,10 +48,12 @@ export function exportTransactionsToCSV(
     t.currency,
     t.amountInBaseCurrency,
     t.type === 'transfer' ? '' : getCategoryLabel(t.categoryId),
+    t.type === 'transfer' ? '' : getCategoryLabel(t.subcategoryId ?? null),
     getAccountLabel(t.accountId),
     getAccountLabel(t.toAccountId),
     t.note,
     t.status,
+    t.isPhantom ? (t.paidBy ?? '') : '',
   ])
 
   const csvContent = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')

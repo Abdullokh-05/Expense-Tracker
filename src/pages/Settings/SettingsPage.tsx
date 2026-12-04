@@ -202,7 +202,8 @@ export const SettingsPage: React.FC = () => {
     }
     exportTransactionsToCSV(
       transactions,
-      (categoryId) => getCategoryName(categories.find((c) => c.id === categoryId), t),
+      // No category (or subcategory) is an empty cell, not "Other"
+      (categoryId) => (categoryId ? getCategoryName(categories.find((c) => c.id === categoryId), t) : ''),
       (accountId) => accounts.find((a) => a.id === accountId)?.name ?? ''
     )
     toast.success(t('settings.exportDone'))
