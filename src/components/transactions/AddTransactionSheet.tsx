@@ -13,11 +13,13 @@ import {
   Plus,
   Repeat,
   StickyNote,
+  Gift,
+  Landmark,
   Trash2,
   UserRound,
   X,
 } from 'lucide-react'
-import type { Category, CategoryKind, RecurringFrequency, Transaction, TransactionTemplate, TransactionType } from '@/types'
+import type { Account, Category, CategoryKind, RecurringFrequency, Transaction, TransactionTemplate, TransactionType } from '@/types'
 import { BottomSheet, ConfirmDialog } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { Switch } from '@/components/ui/Switch'
@@ -43,6 +45,7 @@ import { useWideScreen } from '@/lib/useWideScreen'
 import {
   addDays,
   advanceByFrequency,
+  currencySymbol,
   formatAmount,
   formatDayLabel,
   formatShortDate,
@@ -98,6 +101,24 @@ function rememberPayer(name: string) {
   }
 }
 
+// A cashback or fee typed as an amount, or as a percent of the entry's amount
+type ExtraUnit = 'money' | 'percent'
+const UNIT_KEY = 'xarajat-extra-unit-'
+function readUnit(field: 'cashback' | 'fee'): ExtraUnit {
+  try {
+    return localStorage.getItem(UNIT_KEY + field) === 'percent' ? 'percent' : 'money'
+  } catch {
+    return 'money'
+  }
+}
+function saveUnit(field: 'cashback' | 'fee', unit: ExtraUnit) {
+  try {
+    localStorage.setItem(UNIT_KEY + field, unit)
+  } catch {
+    // Not remembered this time
+  }
+}
+
 // NaN while nothing is typed
 const parseAmount = (text: string) => parseMoneyInput(text, { allowNegative: false }) ?? NaN
 // Typed amounts keep a dot for decimals whatever the language shows; a comma works too, only
@@ -133,6 +154,51 @@ const FormRow: React.FC<{
   </button>
 )
 
+// Cashback or a bank fee: an amount typed in place, in money or as a percent (tap the unit to
+// switch); a percent shows what it comes to
+const ExtraRow: React.FC<{
+  icon: React.ReactNode
+  title: string
+  value: string
+  unit: ExtraUnit
+  currency: string
+  computed: string | null
+  onFocus: () => void
+  onChange: (value: string) => void
+  onUnit: (unit: ExtraUnit) => void
+  tone?: 'in'
+}> = ({ icon, title, value, unit, currency, computed, onFocus, onChange, onUnit, tone }) => {
+  const { t } = useTranslation()
+  return (
+    <div className="frow extra">
+      <span className={`fico${tone === 'in' ? ' in' : ''}`} aria-hidden="true">
+        {icon}
+      </span>
+      <span className="frow-main">
+        <span className="frow-title">{title}</span>
+        {computed && <span className="frow-sub num">{computed}</span>}
+      </span>
+      <input
+        className="frow-input"
+        inputMode="decimal"
+        placeholder="0"
+        value={value}
+        aria-label={`${title}, ${unit === 'percent' ? '%' : currency}`}
+        onFocus={onFocus}
+        onChange={(e) => onChange(sanitizeMoneyInput(e.target.value))}
+      />
+      <button
+        type="button"
+        className="unit"
+        aria-label={t('extras.switchUnit', { unit: unit === 'percent' ? currency : '%' })}
+        onClick={() => onUnit(unit === 'percent' ? 'money' : 'percent')}
+      >
+        {unit === 'percent' ? '%' : currency}
+      </button>
+    </div>
+  )
+}
+
 // A category's round icon in its colour
 const CategoryIcon: React.FC<{ category?: Category; color?: string; small?: boolean }> = ({ category, color, small }) =>
   category ? (
@@ -167,6 +233,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
   const typed = wide || settings.amountInput === 'keyboard'
 
   const categories = useCategoryStore((s) => s.categories)
+  const addCategory = useCategoryStore((s) => s.addCategory)
   const allAccounts = useAccountStore((s) => s.accounts)
   const loadRates = useRatesStore((s) => s.loadRates)
   const convert = useConverter()
@@ -203,6 +270,13 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
   const [isRecurring, setIsRecurring] = useState(false)
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly')
   const [autoCreate, setAutoCreate] = useState(true)
+
+  // Cashback received and the bank's fee, typed with the entry; each an amount or a percent of it
+  const [cashback, setCashback] = useState('')
+  // Each remembers its unit on the device: cashback is usually a percent, a fee often a sum
+  const [cashbackUnit, setCashbackUnit] = useState<ExtraUnit>(() => readUnit('cashback'))
+  const [fee, setFee] = useState('')
+  const [feeUnit, setFeeUnit] = useState<ExtraUnit>(() => readUnit('fee'))
 
   // A phantom expense: someone else paid, so no account and no effect on money
   const [isPhantom, setIsPhantom] = useState(false)
@@ -270,6 +344,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setSaveAsTemplate(false)
       setIsPhantom(Boolean(transaction?.isPhantom))
       setPaidBy(transaction?.paidBy ?? '')
+      setCashback('')
+      setFee('')
       setManagingTemplates(false)
       setSuggestedCat(null)
       // Foreign-currency accounts need rates; fetch them if this session hasn't yet
@@ -335,6 +411,17 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       : convertedToAmount === null
         ? null
         : roundMoney(convertedToAmount)
+
+  // Cashback and fee in the account's currency: a percent is taken of the amount, rounded to tiyin.
+  // Only for a new entry from one of the user's accounts (a transfer has a fee, no cashback).
+  const extrasShown = !isEditing && !phantom && !paying
+  const extraAmount = (text: string, unit: ExtraUnit) => {
+    const value = parseMoneyInput(text, { allowNegative: false })
+    if (value === null || value <= 0 || !hasValidAmount) return 0
+    return unit === 'percent' ? roundMoney((parsedAmount * value) / 100) : value
+  }
+  const cashbackAmount = extrasShown && !isTransfer ? extraAmount(cashback, cashbackUnit) : 0
+  const feeAmount = extrasShown ? extraAmount(fee, feeUnit) : 0
 
   const handleTypeChange = (next: TransactionType) => {
     setType(next)
@@ -423,6 +510,11 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       toast.error(t('transaction.rateUnavailable'))
       return
     }
+    const tooMuch = (text: string, unit: ExtraUnit) => unit === 'percent' && (parseMoneyInput(text, { allowNegative: false }) ?? 0) > 100
+    if (extrasShown && (tooMuch(cashback, cashbackUnit) || tooMuch(fee, feeUnit))) {
+      toast.error(t('extras.percentTooHigh'))
+      return
+    }
 
     isSaving.current = true
     setIsLoading(true)
@@ -490,9 +582,12 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         if (!phantom) localStorage.setItem(LAST_ACCOUNT_KEY, account!.id)
         else rememberPayer(paidBy)
         if (saveAsTemplate && type !== 'transfer' && !phantom) await saveTemplate(finalCategoryId, finalSubcategoryId)
-        // Undo takes back the entry and the repeat it started
-        announce({ amount: parsedAmount, currency, type, what }, () => {
+        // Cashback and the fee go in as their own entries on the same account
+        const extras = account ? await addExtras(account, what) : []
+        // Undo takes back the entry, its cashback and fee, and the repeat it started
+        announce({ amount: parsedAmount, currency, type, what: [what, ...extrasSummary()].join(' · ') }, () => {
           removeTransaction(created.id)
+          extras.forEach((id) => removeTransaction(id))
           if (recurringTransactionId) removeRecurringTransaction(recurringTransactionId)
         })
       }
@@ -506,6 +601,63 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setIsLoading(false)
     }
   }
+
+  // The category cashback (income) or fees (expense) are filed under, made the first time.
+  // Fixed ids, so two devices make the same one.
+  const extraCategory = async (kind: 'income' | 'expense'): Promise<Category> => {
+    const id = kind === 'income' ? 'def-cashback' : 'def-bankFee'
+    const existing = categories.find((c) => c.id === id)
+    if (existing) return existing
+    return addCategory({
+      id,
+      userId: settings.userId,
+      name: kind === 'income' ? t('extras.cashbackCategory') : t('extras.feeCategory'),
+      icon: kind === 'income' ? '💸' : '🏦',
+      color: kind === 'income' ? '#4C8A5A' : '#8E8E93',
+      kind,
+      isArchived: false,
+    })
+  }
+
+  // Records the cashback and the fee typed with an entry; returns their ids for Undo
+  const addExtras = async (from: Account, what: string): Promise<string[]> => {
+    const ids: string[] = []
+    const extraRate = from.currency === base ? 1 : rate ?? 1
+    for (const [kind, value] of [['income', cashbackAmount], ['expense', feeAmount]] as const) {
+      if (value <= 0) continue
+      const category = await extraCategory(kind)
+      const label = kind === 'income' ? t('extras.cashbackNote', { what }) : t('extras.feeNote', { what })
+      const extra = await addTransaction({
+        userId: settings.userId,
+        type: kind,
+        status: 'confirmed',
+        amount: value,
+        currency: from.currency,
+        amountInBaseCurrency: roundMoney(value * extraRate),
+        exchangeRate: extraRate,
+        categoryId: category.id,
+        subcategoryId: null,
+        accountId: from.id,
+        toAccountId: null,
+        toAmount: null,
+        date,
+        note: label,
+        noteOriginal: label,
+        noteLanguage: null,
+        translationConfidence: null,
+        paymentMethod: paymentMethodOf(from),
+        recurringTransactionId: null,
+      })
+      ids.push(extra.id)
+    }
+    return ids
+  }
+
+  // "+2 000 cashback", "−500 fee" for the saved message
+  const extrasSummary = () => [
+    ...(cashbackAmount > 0 ? [`+${formatAmount(cashbackAmount, currency)} ${t('extras.cashbackShort')}`] : []),
+    ...(feeAmount > 0 ? [`−${formatAmount(feeAmount, currency)} ${t('extras.feeShort')}`] : []),
+  ]
 
   // Keeps the entry as it is filled in now, for one-tap reuse later
   const saveTemplate = async (categoryId: string, subcategoryId: string) => {
@@ -1103,6 +1255,39 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
               }}
             />
           </label>
+          {extrasShown && !isTransfer && (
+            <ExtraRow
+              icon={<Gift size={18} strokeWidth={1.75} />}
+              title={t('extras.cashback')}
+              value={cashback}
+              unit={cashbackUnit}
+              currency={currencySymbol(currency).symbol}
+              computed={cashbackUnit === 'percent' && cashbackAmount > 0 ? `+${formatAmount(cashbackAmount, currency)}` : null}
+              onFocus={() => setKeypadOn(false)}
+              onChange={setCashback}
+              onUnit={(unit) => {
+                setCashbackUnit(unit)
+                saveUnit('cashback', unit)
+              }}
+              tone="in"
+            />
+          )}
+          {extrasShown && (
+            <ExtraRow
+              icon={<Landmark size={18} strokeWidth={1.75} />}
+              title={t('extras.fee')}
+              value={fee}
+              unit={feeUnit}
+              currency={currencySymbol(currency).symbol}
+              computed={feeUnit === 'percent' && feeAmount > 0 ? `−${formatAmount(feeAmount, currency)}` : null}
+              onFocus={() => setKeypadOn(false)}
+              onChange={setFee}
+              onUnit={(unit) => {
+                setFeeUnit(unit)
+                saveUnit('fee', unit)
+              }}
+            />
+          )}
           {!isTransfer && suggestedCat && suggestedCat.id !== selectedCategoryId && (
             <button type="button" className="frow sug" onClick={() => tapCategory(suggestedCat)}>
               <CategoryIcon category={suggestedCat} small />

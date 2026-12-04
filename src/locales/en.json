@@ -861,5 +861,17 @@
     "statsGroup": "Whose money",
     "myMoney": "My money",
     "withOthers": "All"
+  },
+  "extras": {
+    "cashback": "Cashback",
+    "fee": "Fee",
+    "cashbackShort": "cashback",
+    "feeShort": "fee",
+    "cashbackCategory": "Cashback",
+    "feeCategory": "Bank fees",
+    "cashbackNote": "Cashback · {{what}}",
+    "feeNote": "Fee · {{what}}",
+    "switchUnit": "Switch to {{unit}}",
+    "percentTooHigh": "A percent can be at most 100"
   }
 }

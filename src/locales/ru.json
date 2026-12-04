@@ -907,5 +907,17 @@
     "statsGroup": "Чьи деньги",
     "myMoney": "Мои деньги",
     "withOthers": "Все"
+  },
+  "extras": {
+    "cashback": "Кэшбэк",
+    "fee": "Комиссия",
+    "cashbackShort": "кэшбэк",
+    "feeShort": "комиссия",
+    "cashbackCategory": "Кэшбэк",
+    "feeCategory": "Комиссии банка",
+    "cashbackNote": "Кэшбэк · {{what}}",
+    "feeNote": "Комиссия · {{what}}",
+    "switchUnit": "Переключить на {{unit}}",
+    "percentTooHigh": "Процент не может быть больше 100"
   }
 }

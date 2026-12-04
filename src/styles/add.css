@@ -78,6 +78,12 @@
   .fico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; color: var(--ink-2); background: var(--fill); font-size: 17px; font-weight: 700; }
   .fico.tone { background: var(--c, var(--fill)); color: #FFFFFF; }
   .fico.ghost { font-size: 18px; font-weight: 400; }
+  .fico.in { background: var(--in-soft); color: var(--in); }
+  /* cashback and fee: the amount, then its unit, tap to switch between money and % */
+  .frow.extra .frow-input { flex: 0 1 88px; min-width: 48px; }
+  .frow.extra .unit { flex: none; min-width: 44px; min-height: 32px; padding: 0 10px; border-radius: 999px; background: var(--fill); color: var(--ink-2); font-size: 14px; font-weight: 600; position: relative; margin-right: -4px; transition: background-color var(--ease); }
+  .frow.extra .unit::before { content: ''; position: absolute; inset: -6px -2px; }
+  .frow.extra .unit:hover { background: var(--fill-2); }
   /* who paid before: one tap fills the name */
   .frow.payers { flex-wrap: wrap; gap: 8px; padding-top: 0; padding-bottom: 12px; padding-left: 60px; min-height: 0; }
   .fgroup > .frow.payers::before { display: none; }

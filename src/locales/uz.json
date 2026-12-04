@@ -861,5 +861,17 @@
     "statsGroup": "Kimning puli",
     "myMoney": "Mening pulim",
     "withOthers": "Hammasi"
+  },
+  "extras": {
+    "cashback": "Keshbek",
+    "fee": "Komissiya",
+    "cashbackShort": "keshbek",
+    "feeShort": "komissiya",
+    "cashbackCategory": "Keshbek",
+    "feeCategory": "Bank komissiyalari",
+    "cashbackNote": "Keshbek · {{what}}",
+    "feeNote": "Komissiya · {{what}}",
+    "switchUnit": "{{unit}} ga o‘tkazish",
+    "percentTooHigh": "Foiz 100 dan oshmasligi kerak"
   }
 }
