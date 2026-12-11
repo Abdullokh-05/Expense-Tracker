@@ -12,8 +12,14 @@ import type {
   SyncQueueItem,
   ExchangeRate,
   AppSettings,
+  Vehicle,
+  Refuel,
 } from '@/types'
-import { MINOR_UNITS_BACKUP_ID, MONEY_TABLES, toStored } from './money'
+import { MINOR_UNITS_BACKUP_ID, toStored, type MoneyTable } from './money'
+
+// The tables that held money when amounts moved to hundredths (version 4). Fixed here: tables
+// added later start in hundredths and didn't exist yet when that upgrade runs.
+const V4_MONEY_TABLES: MoneyTable[] = ['transactions', 'accounts', 'budgets', 'recurringTransactions', 'wishlistItems', 'templates']
 
 export class XarajatDB extends Dexie {
   transactions!: Table<Transaction>
@@ -29,6 +35,8 @@ export class XarajatDB extends Dexie {
   exchangeRates!: Table<ExchangeRate>
   settings!: Table<AppSettings>
   migrationBackups!: Table<MigrationBackup>
+  vehicles!: Table<Vehicle>
+  refuels!: Table<Refuel>
 
   constructor() {
     super('xarajat-db')
@@ -85,7 +93,7 @@ export class XarajatDB extends Dexie {
         if (await backups.get(MINOR_UNITS_BACKUP_ID)) return
 
         const tables: Record<string, unknown[]> = {}
-        for (const table of MONEY_TABLES) tables[table] = await tx.table(table).toArray()
+        for (const table of V4_MONEY_TABLES) tables[table] = await tx.table(table).toArray()
         await backups.add({
           id: MINOR_UNITS_BACKUP_ID,
           createdAt: new Date().toISOString(),
@@ -93,12 +101,18 @@ export class XarajatDB extends Dexie {
           tables,
         })
 
-        for (const table of MONEY_TABLES) {
+        for (const table of V4_MONEY_TABLES) {
           await tx.table(table).toCollection().modify((record: Record<string, unknown>) => {
             Object.assign(record, toStored(table, record))
           })
         }
       })
+
+    // Vehicles and their fills. New tables only: nothing existing changes.
+    this.version(5).stores({
+      vehicles: 'id, userId, createdAt',
+      refuels: 'id, userId, vehicleId, date, transactionId',
+    })
   }
 }
 

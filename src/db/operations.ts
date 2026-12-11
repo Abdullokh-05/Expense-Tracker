@@ -9,6 +9,8 @@ import type {
   Account,
   WishlistItem,
   TransactionTemplate,
+  Vehicle,
+  Refuel,
   AppSettings,
   SyncQueueItem,
   SyncOperation,
@@ -253,6 +255,49 @@ export async function createTemplate(
 export async function deleteTemplate(id: string): Promise<void> {
   await db.templates.delete(id)
   await addToSyncQueue('templates', 'delete', id, { id })
+}
+
+// =====================
+// Vehicles and refuelling
+// =====================
+export async function getVehicles(userId = 'guest'): Promise<Vehicle[]> {
+  const vehicles = await db.vehicles.where('userId').equals(userId).toArray()
+  return vehicles.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+}
+
+export async function createVehicle(data: Omit<Vehicle, 'id' | 'createdAt' | 'updatedAt' | 'synced'>): Promise<Vehicle> {
+  const now = nowISO()
+  const vehicle: Vehicle = { ...data, id: generateId(), createdAt: now, updatedAt: now, synced: false }
+  await db.vehicles.add(vehicle)
+  await addToSyncQueue('vehicles', 'create', vehicle.id, vehicle)
+  return vehicle
+}
+
+export async function updateVehicle(id: string, patch: Partial<Vehicle>): Promise<void> {
+  await db.vehicles.update(id, { ...patch, updatedAt: nowISO(), synced: false })
+  const full = await db.vehicles.get(id)
+  if (full) await addToSyncQueue('vehicles', 'update', id, full)
+}
+
+export async function deleteVehicle(id: string): Promise<void> {
+  await db.vehicles.delete(id)
+  await addToSyncQueue('vehicles', 'delete', id, { id })
+}
+
+export async function getRefuels(userId = 'guest'): Promise<Refuel[]> {
+  return allFromStored('refuels', await db.refuels.where('userId').equals(userId).toArray())
+}
+
+// Creates the fill, or replaces it when its id already exists
+export async function putRefuel(refuel: Refuel): Promise<void> {
+  const existing = await db.refuels.get(refuel.id)
+  await db.refuels.put(toStored('refuels', { ...refuel, synced: false }))
+  await addToSyncQueue('refuels', existing ? 'update' : 'create', refuel.id, refuel)
+}
+
+export async function deleteRefuel(id: string): Promise<void> {
+  await db.refuels.delete(id)
+  await addToSyncQueue('refuels', 'delete', id, { id })
 }
 
 // =====================

@@ -10,6 +10,7 @@ export const MONEY_FIELDS = {
   recurringTransactions: ['amount'],
   wishlistItems: ['price'],
   templates: ['amount'],
+  refuels: ['amount', 'pricePerLiter'],
 } as const
 
 export type MoneyTable = keyof typeof MONEY_FIELDS

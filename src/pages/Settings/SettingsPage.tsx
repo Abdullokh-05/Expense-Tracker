@@ -15,6 +15,7 @@ import {
   LogOut,
   RefreshCw,
   CalendarClock,
+  CarFront,
   Smartphone,
   Sparkles,
   Star,
@@ -31,6 +32,7 @@ import { useAppStore } from '@/store/appStore'
 import { useCategoryStore } from '@/store/categoryStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useRecurringStore } from '@/store/recurringStore'
+import { useVehicleStore } from '@/store/vehicleStore'
 import { useTemplateStore } from '@/store/templateStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { useRatesStore } from '@/store/ratesStore'
@@ -101,6 +103,7 @@ export const SettingsPage: React.FC = () => {
   const categories = useCategoryStore((s) => s.categories)
   const accounts = useAccountStore((s) => s.accounts)
   const recurring = useRecurringStore((s) => s.recurringTransactions)
+  const vehicleCount = useVehicleStore((s) => s.vehicles.filter((v) => !v.isArchived).length)
   const templates = useTemplateStore((s) => s.templates)
   const transactions = useTransactionStore((s) => s.transactions)
   const liveRates = useRatesStore((s) => s.rates)
@@ -348,6 +351,7 @@ export const SettingsPage: React.FC = () => {
           chevron
           to="/settings/planned"
         />
+        <Row icon={<CarFront {...ICON} />} title={t('fuel.title')} subtitle={t('fuel.settingsSub')} value={vehicleCount || undefined} chevron to="/vehicles" />
         <Row icon={<Zap {...ICON} />} title={t('sets.templates')} value={templates.length} chevron onClick={() => setPanel('templates')} />
         <Row icon={<Coins {...ICON} />} title={t('sets.mainCurrency')} value={base} chevron onClick={() => setPanel('currency')} />
         <Row

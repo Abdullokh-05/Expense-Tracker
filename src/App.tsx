@@ -10,6 +10,7 @@ import { SettingsPage } from '@/pages/Settings/SettingsPage'
 import { CategoriesPage } from '@/pages/Categories/CategoriesPage'
 import { CategoryPage } from '@/pages/Categories/CategoryPage'
 import { PlannedPage } from '@/pages/Planned/PlannedPage'
+import { VehiclesPage } from '@/pages/Vehicles/VehiclesPage'
 import { useAppStore } from '@/store/appStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { useRecurringStore } from '@/store/recurringStore'
@@ -118,6 +119,7 @@ export const App: React.FC = () => {
         <Route path="/settings/categories" element={<CategoriesPage />} />
         <Route path="/settings/categories/:id" element={<CategoryPage />} />
         <Route path="/settings/planned" element={<PlannedPage />} />
+        <Route path="/vehicles" element={<VehiclesPage />} />
         {KitPage && (
           <Route path="/kit" element={<Suspense fallback={null}><KitPage /></Suspense>} />
         )}

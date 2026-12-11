@@ -13,6 +13,7 @@ import {
   Plus,
   Repeat,
   StickyNote,
+  Fuel,
   Gift,
   Landmark,
   Trash2,
@@ -35,6 +36,7 @@ import { useTransactionStore } from '@/store/transactionStore'
 import { useRecurringStore } from '@/store/recurringStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useTemplateStore } from '@/store/templateStore'
+import { useVehicleStore } from '@/store/vehicleStore'
 import { useUiStore } from '@/store/uiStore'
 import { useConverter, useRatesStore } from '@/store/ratesStore'
 import { suggestCategory } from '@/db/operations'
@@ -244,6 +246,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
   const editTransaction = useTransactionStore((s) => s.editTransaction)
   const removeTransaction = useTransactionStore((s) => s.removeTransaction)
   const recurring = useRecurringStore((s) => s.recurringTransactions)
+  // The fill this expense belongs to, if it's one
+  const linkedRefuel = useVehicleStore((s) => (transaction ? s.refuels.find((r) => r.transactionId === transaction.id) : undefined))
   const addRecurringTransaction = useRecurringStore((s) => s.addRecurringTransaction)
   const removeRecurringTransaction = useRecurringStore((s) => s.removeRecurringTransaction)
   const { templates, addTemplate, removeTemplate } = useTemplateStore()
@@ -1083,6 +1087,22 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
 
   const form = (
     <>
+      {linkedRefuel && (
+        <div className="fpad">
+          <button
+            type="button"
+            className="refuel-link"
+            onClick={() => {
+              onClose()
+              navigate(`/vehicles?edit=${linkedRefuel.id}`)
+            }}
+          >
+            <Fuel size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span className="flex-1 min-w-0">{t('fuel.linkedExpense')}</span>
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="fpad">
         <SegmentedControl<TransactionType>
           label={t('add.typeGroup')}

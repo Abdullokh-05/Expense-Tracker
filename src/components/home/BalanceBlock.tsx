@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
+  Fuel,
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
@@ -18,6 +19,7 @@ import { useTransactionStore } from '@/store/transactionStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useConverter } from '@/store/ratesStore'
 import { useUiStore } from '@/store/uiStore'
+import { useVehicleStore } from '@/store/vehicleStore'
 import { accountColor, activeAccounts, getAccountBalances, sumBalances, totalScope } from '@/lib/accounts'
 import { confirmedInRange, sumByType } from '@/lib/analytics'
 import {
@@ -64,6 +66,7 @@ export const BalanceBlock: React.FC<BalanceBlockProps> = ({
 }) => {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const hasVehicle = useVehicleStore((s) => s.vehicles.some((v) => !v.isArchived))
   const settings = useAppStore((s) => s.settings)
   const transactions = useTransactionStore((s) => s.transactions)
   const allAccounts = useAccountStore((s) => s.accounts)
@@ -149,6 +152,11 @@ export const BalanceBlock: React.FC<BalanceBlockProps> = ({
             <span className="greet-name">{name || t('home.guest')}</span>
           </div>
           <div className="hero-actions">
+            {hasVehicle && (
+              <button type="button" className="hbtn" aria-label={t('fuel.refuel')} onClick={() => navigate('/vehicles?refuel')}>
+                <Fuel size={20} strokeWidth={1.75} />
+              </button>
+            )}
             <button type="button" className="hbtn" aria-label={t('home.search')} onClick={onOpenSearch}>
               <Search size={20} strokeWidth={1.75} />
             </button>
@@ -288,6 +296,11 @@ export const BalanceBlock: React.FC<BalanceBlockProps> = ({
           </span>
         </div>
         <div className="hero-actions">
+          {hasVehicle && (
+            <button type="button" className="hbtn" aria-label={t('fuel.refuel')} tabIndex={compact ? 0 : -1} onClick={() => navigate('/vehicles?refuel')}>
+              <Fuel size={20} strokeWidth={1.75} />
+            </button>
+          )}
           <button type="button" className="hbtn" aria-label={t('home.search')} tabIndex={compact ? 0 : -1} onClick={onOpenSearch}>
             <Search size={20} strokeWidth={1.75} />
           </button>

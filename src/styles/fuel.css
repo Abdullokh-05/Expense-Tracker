@@ -1,0 +1,37 @@
+/* Xarajat · Vehicles: the car with its Refuel button, consumption, tiles, small bar charts
+   and the fill history. Builds on the Stats cards and the grouped rows of the add sheet. */
+@layer components {
+  .vcard { gap: 14px; }
+  .vcard-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .vcard-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-text); }
+
+  .ftiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ftiles .ktile-val { font-size: 18px; }
+
+  /* a small bar chart: the picked bar's value at the top right */
+  .fchart { gap: 12px; }
+  .fchart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .fchart-now { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; }
+  .fchart-val { font-size: 17px; line-height: 1.3; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fchart-scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .fchart-scroll::-webkit-scrollbar { display: none; }
+  .fchart-cols { display: flex; align-items: stretch; gap: 4px; }
+  .fcol { flex: 1 1 0; min-width: 26px; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 8px; }
+  .fcol-plot { height: 96px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-radius: 6px 6px 0 0; transition: background-color var(--ease); }
+  .fcol:hover .fcol-plot { background: color-mix(in srgb, var(--fill) 60%, transparent); }
+  .fcol-bar { width: 60%; max-width: 22px; border-radius: 3px 3px 0 0; background: var(--viz-muted); transition: background-color var(--ease), height 240ms ease; }
+  .fchart-cols.accent .fcol.on .fcol-bar { background: var(--viz-mark); }
+  .fchart-cols.warm .fcol.on .fcol-bar { background: var(--warn); }
+  .fcol-label { font-size: 10px; line-height: 1.2; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .fcol.on .fcol-label { color: var(--ink); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .fcol-bar { transition: none; } }
+
+  /* the fill history: full and partial told apart at a glance */
+  .fill-type { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; background: var(--fill); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+  .fill-type.full { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+  .fill-row .plan-end .pill { align-self: flex-end; }
+  .pill > svg { flex: none; }
+
+  /* in the add sheet: this expense is a fill, change it there */
+  .refuel-link { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; margin-bottom: 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-size: 15px; font-weight: 600; text-align: left; }
+}

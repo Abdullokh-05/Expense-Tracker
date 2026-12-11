@@ -225,6 +225,55 @@ export type SyncTable =
   | 'accounts'
   | 'wishlist_items'
   | 'templates'
+  | 'vehicles'
+  | 'refuels'
+
+// =====================
+// Vehicles and refuelling
+// =====================
+export type FuelType = 'petrol' | 'diesel' | 'methane' | 'propane' | 'electric' | 'hybrid'
+
+export interface Vehicle {
+  id: string
+  userId: string
+  name: string
+  brand: string | null
+  model: string | null
+  fuelType: FuelType
+  // Number plate or other registration details
+  registration: string | null
+  isArchived: boolean
+  createdAt: string
+  updatedAt: string
+  // Local only fields
+  synced?: boolean
+}
+
+// One visit to the pump. Its money is also an ordinary expense (transactionId), kept in step:
+// saving the fill creates or updates it, deleting the fill deletes it.
+export interface Refuel {
+  id: string
+  userId: string
+  vehicleId: string
+  // YYYY-MM-DD and HH:MM
+  date: string
+  time: string
+  // km on the dashboard
+  odometer: number
+  // Total paid, and the price per litre (money, in the account's currency)
+  amount: number
+  pricePerLiter: number
+  liters: number
+  // The tank was filled to the top: a reference point for consumption
+  isFull: boolean
+  note: string | null
+  accountId: string | null
+  transactionId: string | null
+  createdAt: string
+  updatedAt: string
+  // Local only fields
+  synced?: boolean
+}
 
 export interface SyncQueueItem {
   id: string

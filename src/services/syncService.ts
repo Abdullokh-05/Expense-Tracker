@@ -26,6 +26,8 @@ const TABLES: SyncedTable[] = [
   { local: db.recurringTransactions as never, remote: 'recurring_transactions', money: 'recurringTransactions' },
   { local: db.wishlistItems as never, remote: 'wishlist_items', money: 'wishlistItems' },
   { local: db.templates as never, remote: 'templates', money: 'templates' },
+  { local: db.vehicles as never, remote: 'vehicles', money: null },
+  { local: db.refuels as never, remote: 'refuels', money: 'refuels' },
 ]
 // Rows asked for at a time when downloading
 const PAGE = 1000
@@ -140,6 +142,10 @@ async function adoptLocalData(userId: string): Promise<number> {
   return count
 }
 
+// A table the server doesn't have yet (its supabase/migrations file not run): what belongs in
+// it waits on this device without counting as a failure
+const missingTable = (message: string) => /does not exist|could not find the table|schema cache/i.test(message)
+
 // Sends the queue in the order the changes were made; a failed item stays for the next try
 async function push(userId: string, result: SyncResult): Promise<void> {
   const items = await db.syncQueue.orderBy('createdAt').toArray()
@@ -148,6 +154,8 @@ async function push(userId: string, result: SyncResult): Promise<void> {
     if (!error) {
       await db.syncQueue.delete(item.id)
       result.pushed++
+    } else if (missingTable(error)) {
+      continue
     } else {
       await db.syncQueue.update(item.id, { retries: item.retries + 1 })
       result.failed++
@@ -182,7 +190,7 @@ async function pull(result: SyncResult): Promise<void> {
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase.from(table.remote).select('*').range(from, from + PAGE - 1)
       if (error) {
-        result.error ??= error.message
+        if (!missingTable(error.message)) result.error ??= error.message
         break
       }
       for (const row of data ?? []) {
