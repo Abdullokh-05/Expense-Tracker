@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import type { Category, CategorySpending, DateRange, Transaction, TransactionType } from '@/types'
 import { getCategoryName, rootCategoryId } from '@/lib/categories'
 import { addDays, formatMonthName, formatWeekdayShort, parseDateString, roundMoney } from '@/lib/utils'
+import { countedAmount } from '@/lib/sharing'
 
 const UNCATEGORIZED_ID = 'uncategorized'
 const UNCATEGORIZED_COLOR = '#6b7280'
@@ -16,11 +17,12 @@ export function confirmedInRange(transactions: Transaction[], range: DateRange, 
 }
 
 // Total of one transaction type, in the base currency. Transfers are neither income nor
-// expense, so asking for either never counts them.
+// expense, so asking for either never counts them. An expense counts at the user's share;
+// reimbursements and loans aren't income, paying someone back isn't spending.
 export function sumByType(transactions: Transaction[], type: TransactionType): number {
   return transactions
     .filter((txn) => txn.type === type)
-    .reduce((sum, txn) => roundMoney(sum + txn.amountInBaseCurrency), 0)
+    .reduce((sum, txn) => roundMoney(sum + countedAmount(txn)), 0)
 }
 
 // Expenses (or income) grouped by category, biggest first. Transactions without a (known)
@@ -36,16 +38,18 @@ export function getCategorySpending(
 
   for (const txn of transactions) {
     if (txn.type !== type) continue
+    const counted = countedAmount(txn)
+    if (counted <= 0) continue
     // An entry counts under its top-level category (its subcategory is a split inside it)
     const categoryId = rootCategoryId(categories, txn.categoryId)
     const known = categoryId && categories.some((c) => c.id === categoryId)
     const key = known ? categoryId! : UNCATEGORIZED_ID
     const entry = totals.get(key) ?? { amount: 0, phantom: 0, count: 0 }
-    entry.amount = roundMoney(entry.amount + txn.amountInBaseCurrency)
-    if (txn.isPhantom) entry.phantom = roundMoney(entry.phantom + txn.amountInBaseCurrency)
+    entry.amount = roundMoney(entry.amount + counted)
+    if (txn.isPhantom) entry.phantom = roundMoney(entry.phantom + counted)
     entry.count += 1
     totals.set(key, entry)
-    total = roundMoney(total + txn.amountInBaseCurrency)
+    total = roundMoney(total + counted)
   }
 
   return [...totals.entries()]
@@ -102,8 +106,8 @@ export function getPeriodBuckets(
     if (txn.type === 'transfer') continue
     const bucket = byKey.get(unit === 'day' ? txn.date : txn.date.slice(0, 7))
     if (!bucket) continue
-    if (txn.type === 'income') bucket.income = roundMoney(bucket.income + txn.amountInBaseCurrency)
-    else bucket.outcome = roundMoney(bucket.outcome + txn.amountInBaseCurrency)
+    if (txn.type === 'income') bucket.income = roundMoney(bucket.income + countedAmount(txn))
+    else bucket.outcome = roundMoney(bucket.outcome + countedAmount(txn))
   }
   return buckets
 }
@@ -135,12 +139,14 @@ export function getSubcategorySpending(
 
   for (const txn of transactions) {
     if (txn.type !== type || rootCategoryId(categories, txn.categoryId) !== parentId) continue
+    const counted = countedAmount(txn)
+    if (counted <= 0) continue
     const key = txn.subcategoryId && subs.has(txn.subcategoryId) ? txn.subcategoryId : ''
     const entry = totals.get(key) ?? { amount: 0, count: 0 }
-    entry.amount = roundMoney(entry.amount + txn.amountInBaseCurrency)
+    entry.amount = roundMoney(entry.amount + counted)
     entry.count += 1
     totals.set(key, entry)
-    total = roundMoney(total + txn.amountInBaseCurrency)
+    total = roundMoney(total + counted)
   }
 
   return [...totals.entries()]

@@ -15,12 +15,16 @@ import {
   StickyNote,
   Fuel,
   Gift,
+  HandCoins,
   Landmark,
+  Link2,
+  UserPlus,
+  Users,
   Trash2,
   UserRound,
   X,
 } from 'lucide-react'
-import type { Account, Category, CategoryKind, RecurringFrequency, Transaction, TransactionTemplate, TransactionType } from '@/types'
+import type { Account, Category, CategoryKind, IncomeKind, RecurringFrequency, Share, Transaction, TransactionTemplate, TransactionType } from '@/types'
 import { BottomSheet, ConfirmDialog } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { Switch } from '@/components/ui/Switch'
@@ -37,6 +41,8 @@ import { useRecurringStore } from '@/store/recurringStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useTemplateStore } from '@/store/templateStore'
 import { useVehicleStore } from '@/store/vehicleStore'
+import { usePeopleStore } from '@/store/peopleStore'
+import { personalShare, receivables, sharesBalance, splitEqually } from '@/lib/sharing'
 import { useUiStore } from '@/store/uiStore'
 import { useConverter, useRatesStore } from '@/store/ratesStore'
 import { suggestCategory } from '@/db/operations'
@@ -77,31 +83,12 @@ const MAX_DIGITS = 12
 const LONG_PRESS_MS = 500
 
 // The sheet's screens: the form, and the lists its rows open (like pages pushed on top)
-type View = 'form' | 'category' | 'account' | 'date' | 'repeat' | 'templates'
+type View = 'form' | 'category' | 'account' | 'date' | 'repeat' | 'templates' | 'payer' | 'split' | 'kind' | 'from' | 'settles'
+// Money coming in, in the order the list shows them
+const INCOME_KINDS: IncomeKind[] = ['income', 'support', 'reimbursement', 'loan', 'other']
 type Field = 'amount' | 'received'
 // The category form opened over the sheet: a new category, a new subcategory or an edit
 type CategoryForm = { category?: Category; parent?: Category }
-
-// Names of people who paid for phantom expenses, newest first (storage can be unavailable)
-const PAYERS_KEY = 'xarajat-payers'
-function readPayers(): string[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(PAYERS_KEY) ?? '[]')
-    return Array.isArray(list) ? list.filter((name) => typeof name === 'string') : []
-  } catch {
-    return []
-  }
-}
-function rememberPayer(name: string) {
-  const clean = name.trim()
-  if (!clean) return
-  try {
-    const rest = readPayers().filter((other) => other.toLowerCase() !== clean.toLowerCase())
-    localStorage.setItem(PAYERS_KEY, JSON.stringify([clean, ...rest].slice(0, 20)))
-  } catch {
-    // Not remembered this time; the entries still suggest it
-  }
-}
 
 // A cashback or fee typed as an amount, or as a percent of the entry's amount
 type ExtraUnit = 'money' | 'percent'
@@ -282,9 +269,19 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
   const [fee, setFee] = useState('')
   const [feeUnit, setFeeUnit] = useState<ExtraUnit>(() => readUnit('fee'))
 
-  // A phantom expense: someone else paid, so no account and no effect on money
-  const [isPhantom, setIsPhantom] = useState(false)
-  const [paidBy, setPaidBy] = useState('')
+  // Who paid: the user (null), or a person; someone else paying moves none of the user's money
+  const [payerId, setPayerId] = useState<string | null>(null)
+  // …and the user will pay them back their share
+  const [owedToPayer, setOwedToPayer] = useState(false)
+  // How the bill splits; null = all the user's
+  const [shares, setShares] = useState<Share[] | null>(null)
+  // Money in: what kind, from whom, and (a reimbursement) which bill it settles
+  const [incomeKind, setIncomeKind] = useState<IncomeKind>('income')
+  const [fromPersonId, setFromPersonId] = useState<string | null>(null)
+  const [settlesId, setSettlesId] = useState<string | null>(null)
+  const [newPersonName, setNewPersonName] = useState('')
+  const people = usePeopleStore((s) => s.people)
+  const addPerson = usePeopleStore((s) => s.addPerson)
 
   const [saveAsTemplate, setSaveAsTemplate] = useState(false)
   // While on, tapping a template removes it instead of using it
@@ -346,8 +343,17 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setFrequency('monthly')
       setAutoCreate(true)
       setSaveAsTemplate(false)
-      setIsPhantom(Boolean(transaction?.isPhantom))
-      setPaidBy(transaction?.paidBy ?? '')
+      // An older entry may name who paid without linking them yet
+      const payerByName = transaction?.paidBy
+        ? usePeopleStore.getState().people.find((p) => p.name.toLowerCase() === transaction.paidBy!.trim().toLowerCase())?.id
+        : undefined
+      setPayerId(transaction?.isPhantom ? (transaction.payerId ?? payerByName ?? null) : null)
+      setOwedToPayer(Boolean(transaction?.owedToPayer))
+      setShares(transaction?.shares ?? null)
+      setIncomeKind(transaction?.incomeKind ?? 'income')
+      setFromPersonId(transaction?.personId ?? null)
+      setSettlesId(transaction?.settlesId ?? null)
+      setNewPersonName('')
       setCashback('')
       setFee('')
       setManagingTemplates(false)
@@ -384,7 +390,13 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     [accounts, transactions, transaction?.id, settings.baseCurrency, convert]
   )
   // Only an expense can be paid by someone else
-  const phantom = isPhantom && type === 'expense'
+  const phantom = payerId !== null && type === 'expense'
+  const payer = phantom ? people.find((p) => p.id === payerId) : undefined
+  const fromPerson = fromPersonId ? people.find((p) => p.id === fromPersonId) : undefined
+  // Reimbursements and loans aren't earnings, so they need no income category
+  const categoryShown = !(type === 'income' && (incomeKind === 'reimbursement' || incomeKind === 'loan'))
+  const activePeople = people.filter((p) => !p.isArchived || p.id === payerId || p.id === fromPersonId)
+  const personName = (id: string | null) => (id === null ? t('share.me') : people.find((p) => p.id === id)?.name ?? '?')
   // A phantom has no account, so it's in the main currency
   const currency = (!phantom && account?.currency) || settings.baseCurrency
   const base = settings.baseCurrency
@@ -438,7 +450,15 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setSelectedSubcategoryId('')
     }
     setSuggestedCat(null)
-    if (next !== 'expense') setIsPhantom(false)
+    if (next !== 'expense') {
+      setPayerId(null)
+      setShares(null)
+    }
+    if (next !== 'income') {
+      setIncomeKind('income')
+      setFromPersonId(null)
+      setSettlesId(null)
+    }
     if (next === 'transfer') {
       setIsRecurring(false)
       // The account picked for spending may also be the transfer's destination: move the destination
@@ -492,8 +512,15 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setKeypadOn(true)
       return
     }
-    if (phantom && !paidBy.trim()) {
-      toast.error(t('phantom.nameRequired'))
+    const realShares = type === 'expense' && shares && shares.some((s) => s.personId !== null) ? shares : null
+    if (realShares && sharesBalance(parsedAmount, realShares) !== 0) {
+      toast.error(t('share.mustAddUp', { amount: formatAmount(parsedAmount, currency) }))
+      openView('split')
+      return
+    }
+    if (type === 'income' && incomeKind === 'reimbursement' && !fromPersonId) {
+      toast.error(t('share.fromRequired'))
+      openView('from')
       return
     }
     if (!phantom && !account) {
@@ -539,11 +566,17 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         noteOriginal: note.trim() || null,
         paymentMethod: phantom ? null : paymentMethodOf(account!),
         isPhantom: phantom,
-        paidBy: phantom ? paidBy.trim() : null,
+        paidBy: phantom ? (payer?.name ?? null) : null,
+        payerId: phantom ? payerId : null,
+        owedToPayer: phantom && owedToPayer,
+        shares: realShares,
+        incomeKind: type === 'income' && incomeKind !== 'income' ? incomeKind : null,
+        personId: type === 'income' && incomeKind !== 'income' ? fromPersonId : null,
+        settlesId: type === 'income' && incomeKind === 'reimbursement' ? settlesId : null,
       }
       const what = isTransfer
         ? `${account!.name} → ${toAccount!.name}`
-        : `${categoryLabel(finalCategoryId, finalSubcategoryId)}${phantom ? ` · 👻 ${paidBy.trim()}` : ''}`
+        : `${categoryLabel(finalCategoryId, finalSubcategoryId)}${phantom ? ` · 👻 ${payer?.name ?? ''}` : ''}`
 
       // Repeat turned on: this entry starts a planned payment, the next one a period later
       const startPlanned = async () => {
@@ -567,7 +600,6 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       }
 
       if (transaction) {
-        if (phantom) rememberPayer(paidBy)
         // An entry whose planned payment was deleted can start a new one
         const recurringTransactionId = planned?.id ?? (await startPlanned())
         await editTransaction(transaction.id, { ...fields, recurringTransactionId, ...(paying ? { status: 'confirmed' as const } : {}) })
@@ -584,7 +616,6 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
           recurringTransactionId,
         })
         if (!phantom) localStorage.setItem(LAST_ACCOUNT_KEY, account!.id)
-        else rememberPayer(paidBy)
         if (saveAsTemplate && type !== 'transfer' && !phantom) await saveTemplate(finalCategoryId, finalSubcategoryId)
         // Cashback and the fee go in as their own entries on the same account
         const extras = account ? await addExtras(account, what) : []
@@ -768,27 +799,37 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     }
   }
 
-  // People who paid before, the most recent first, for one-tap picking: from the entries, and
-  // from a list kept on this device so a name stays even after its entry is changed or deleted
-  const payers = useMemo(() => {
-    const seen = new Map<string, string>()
-    const remember = (name: string | null | undefined) => {
-      const clean = name?.trim()
-      if (clean && !seen.has(clean.toLowerCase())) seen.set(clean.toLowerCase(), clean)
-    }
-    for (const txn of transactions) if (txn.isPhantom) remember(txn.paidBy)
-    readPayers().forEach(remember)
-    return [...seen.values()].slice(0, 8)
-  }, [transactions, isOpen]) // oxlint-disable-line react-hooks/exhaustive-deps -- the kept names are re-read each time the sheet opens
-
-  const togglePhantom = (on: boolean) => {
-    setIsPhantom(on)
-    if (on) setIsRecurring(false)
-    // Back to an ordinary expense: it needs an account again
+  const pickPayer = (id: string | null) => {
+    setPayerId(id)
+    if (id !== null) setIsRecurring(false)
+    // Back to the user: it needs an account again
     else if (!accountId) {
       const active = allAccounts.filter((a) => !a.isArchived)
       setAccountId(active.find((a) => a.isDefault)?.id ?? active[0]?.id ?? '')
     }
+    backToForm()
+  }
+
+  // A new person from the name typed in a list; returns them
+  const addTypedPerson = async () => {
+    const name = newPersonName.trim()
+    if (!name) return null
+    const existing = people.find((p) => p.name.toLowerCase() === name.toLowerCase() && !p.isArchived)
+    const person = existing ?? (await addPerson(name))
+    setNewPersonName('')
+    return person
+  }
+
+  // Bills this person owes on (before this entry), for a reimbursement to settle
+  const openDebts = useMemo(() => {
+    if (!fromPersonId) return []
+    const others = transactions.filter((txn) => txn.id !== transaction?.id)
+    return receivables(others).filter((d) => d.personId === fromPersonId && (d.status !== 'settled' || d.expenseId === settlesId))
+  }, [fromPersonId, transactions, transaction?.id, settlesId])
+  const settledBill = settlesId ? transactions.find((txn) => txn.id === settlesId) : undefined
+  const billLabel = (id: string) => {
+    const bill = transactions.find((txn) => txn.id === id)
+    return bill ? bill.note || categoryLabel(bill.categoryId ?? '', bill.subcategoryId ?? undefined) : '?'
   }
 
   // ── Moving between the form and its lists ──
@@ -924,6 +965,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
   const typeLabel = (tx: TransactionType) =>
     tx === 'expense' ? t('transaction.expense') : tx === 'income' ? t('transaction.income') : t('transaction.transfer')
   const saveLabel = paying ? t('add.markPaid') : isTransfer && !isEditing ? t('transaction.transfer') : t('common.save')
+  // Reimbursements and paying-backs linked to this bill: deleted with it
+  const linkedPayments = transaction ? transactions.filter((txn) => txn.settlesId === transaction.id).length : 0
   // The planned payment this entry belongs to, if any
   const planned = transaction?.recurringTransactionId
     ? recurring.find((rt) => rt.id === transaction.recurringTransactionId)
@@ -941,6 +984,11 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     date: t('add.date'),
     repeat: t('add.repeat'),
     templates: t('transaction.templates'),
+    payer: t('share.paidBy'),
+    split: t('share.split'),
+    kind: t('share.kind'),
+    from: t('share.from'),
+    settles: t('share.forBill'),
   }
 
   // ── The top bar: close or back, the screen's name, and one action ──
@@ -1144,48 +1192,64 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         <h3 className="t-over fsec-title">{t('add.general')}</h3>
         <div className="fgroup">
           {type === 'expense' && (
-            <div className="frow">
-              <span className="fico ghost" aria-hidden="true">👻</span>
-              <span className="frow-main">
-                <span className="frow-title">{t('phantom.toggle')}</span>
-                {phantom && <span className="frow-sub">{t('phantom.toggleSub')}</span>}
-              </span>
-              <Switch checked={phantom} onChange={togglePhantom} label={t('phantom.toggle')} />
-            </div>
+            <FormRow
+              icon={
+                <span className={`fico${phantom ? ' ghost' : ''}`}>{phantom ? '👻' : <UserRound size={18} strokeWidth={1.75} />}</span>
+              }
+              title={t('share.paidBy')}
+              value={phantom ? (payer?.name ?? '?') : t('share.me')}
+              onClick={() => openView('payer')}
+            />
           )}
           {phantom && (
-            <>
-              <label className="frow">
-                <span className="fico" aria-hidden="true">
+            <div className="frow">
+              <span className="fico" aria-hidden="true">
+                <HandCoins size={18} strokeWidth={1.75} />
+              </span>
+              <span className="frow-main">
+                <span className="frow-title">{t('share.payBack', { name: payer?.name ?? '' })}</span>
+                <span className="frow-sub">{owedToPayer ? t('share.payBackOn') : t('share.payBackOff')}</span>
+              </span>
+              <Switch checked={owedToPayer} onChange={setOwedToPayer} label={t('share.payBack', { name: payer?.name ?? '' })} />
+            </div>
+          )}
+          {type === 'income' && (
+            <FormRow
+              icon={
+                <span className="fico">
+                  <HandCoins size={18} strokeWidth={1.75} />
+                </span>
+              }
+              title={t('share.kind')}
+              value={t(`share.kind_${incomeKind}`)}
+              onClick={() => openView('kind')}
+            />
+          )}
+          {type === 'income' && incomeKind !== 'income' && (
+            <FormRow
+              icon={
+                <span className="fico">
                   <UserRound size={18} strokeWidth={1.75} />
                 </span>
-                <span className="frow-title">{t('phantom.paidBy')}</span>
-                <input
-                  className="frow-input"
-                  value={paidBy}
-                  maxLength={40}
-                  placeholder={t('phantom.namePlaceholder')}
-                  aria-label={t('phantom.paidBy')}
-                  onFocus={() => setKeypadOn(false)}
-                  onChange={(e) => setPaidBy(e.target.value)}
-                />
-              </label>
-              {payers.length > 0 && (
-                <div className="frow payers" role="group" aria-label={t('phantom.recent')}>
-                  {payers.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      className={`pchip${paidBy.trim().toLowerCase() === name.toLowerCase() ? ' on' : ''}`}
-                      aria-pressed={paidBy.trim().toLowerCase() === name.toLowerCase()}
-                      onClick={() => setPaidBy(name)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
+              }
+              title={t('share.from')}
+              value={fromPerson?.name ?? (incomeKind === 'reimbursement' ? t('add.required') : t('share.nobody'))}
+              tone={!fromPerson && incomeKind === 'reimbursement' ? 'req' : undefined}
+              onClick={() => openView('from')}
+            />
+          )}
+          {type === 'income' && incomeKind === 'reimbursement' && fromPerson && (
+            <FormRow
+              icon={
+                <span className="fico">
+                  <Link2 size={18} strokeWidth={1.75} />
+                </span>
+              }
+              title={t('share.forBill')}
+              value={settledBill ? billLabel(settledBill.id) : openDebts.length > 0 ? t('share.pickBill') : t('share.noBills')}
+              tone={!settledBill && openDebts.length > 0 ? 'later' : undefined}
+              onClick={() => openView('settles')}
+            />
           )}
           {!isTransfer && !phantom && (
             <FormRow
@@ -1200,7 +1264,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
               onClick={() => openView('account')}
             />
           )}
-          {!isTransfer && (
+          {!isTransfer && categoryShown && (
             <FormRow
               icon={<CategoryIcon category={pickedSub ?? pickedCategory} color={pickedCategory?.color} />}
               title={categoryTitle}
@@ -1225,6 +1289,29 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
             value={dateLabel}
             onClick={() => openView('date')}
           />
+          {type === 'expense' && (
+            <FormRow
+              icon={
+                <span className="fico">
+                  <Users size={18} strokeWidth={1.75} />
+                </span>
+              }
+              title={t('share.split')}
+              value={
+                shares && shares.some((s) => s.personId !== null)
+                  ? t('share.splitSummary', {
+                      mine: formatAmount(personalShare({ id: '', type: 'expense', status: 'confirmed', date, amount: parsedAmount || 0, amountInBaseCurrency: 0, shares }), currency),
+                      count: shares.filter((s) => s.personId !== null).length,
+                    })
+                  : t('add.off')
+              }
+              onClick={() => {
+                // Opening it the first time starts with the user's whole share
+                if (!shares) setShares([{ personId: null, amount: hasValidAmount ? parsedAmount : 0 }])
+                openView('split')
+              }}
+            />
+          )}
           {!isTransfer && !phantom && planned ? (
             <FormRow
               icon={
@@ -1600,7 +1687,235 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       </div>
     )
 
+  // ── Who paid, how it splits, what came in ──
+  const personAdder = (onAdded: (personId: string) => void) => (
+    <div className="frow">
+      <span className="cico add" aria-hidden="true">
+        <UserPlus size={17} strokeWidth={2} />
+      </span>
+      <input
+        className="frow-input left"
+        value={newPersonName}
+        maxLength={40}
+        placeholder={t('share.newPerson')}
+        aria-label={t('share.newPerson')}
+        onChange={(e) => setNewPersonName(e.target.value)}
+        onKeyDown={async (e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          const person = await addTypedPerson()
+          if (person) onAdded(person.id)
+        }}
+      />
+      <button
+        type="button"
+        className="hpill"
+        disabled={!newPersonName.trim()}
+        onClick={async () => {
+          const person = await addTypedPerson()
+          if (person) onAdded(person.id)
+        }}
+      >
+        {t('common.add')}
+      </button>
+    </div>
+  )
+
+  const personRow = (id: string | null, on: boolean, onTap: () => void, sub?: string) => (
+    <button key={id ?? 'me'} type="button" className="frow" aria-current={on || undefined} onClick={onTap}>
+      <span className={`cico${id === null ? ' me' : ''}`} style={{ '--c': '#5E6AD2' } as React.CSSProperties} aria-hidden="true">
+        {personName(id).slice(0, 1).toUpperCase()}
+      </span>
+      <span className="frow-main">
+        <span className="frow-title">{personName(id)}</span>
+        {sub && <span className="frow-sub">{sub}</span>}
+      </span>
+      {on && check}
+    </button>
+  )
+
+  const payerView = (
+    <section className="fsec first">
+      <div className="fgroup">
+        {personRow(null, payerId === null, () => pickPayer(null), t('share.meSub'))}
+        {activePeople.map((p) => personRow(p.id, payerId === p.id, () => pickPayer(p.id)))}
+        {personAdder((id) => pickPayer(id))}
+      </div>
+      <p className="fsec-cap">{t('share.payerHint')}</p>
+    </section>
+  )
+
+  const fromView = (
+    <section className="fsec first">
+      <div className="fgroup">
+        {incomeKind !== 'reimbursement' &&
+          personRow(null, fromPersonId === null, () => {
+            setFromPersonId(null)
+            backToForm()
+          })}
+        {activePeople.map((p) =>
+          personRow(p.id, fromPersonId === p.id, () => {
+            if (fromPersonId !== p.id) setSettlesId(null)
+            setFromPersonId(p.id)
+            backToForm()
+          })
+        )}
+        {personAdder((id) => {
+          setFromPersonId(id)
+          setSettlesId(null)
+          backToForm()
+        })}
+      </div>
+    </section>
+  )
+
+  const kindView = (
+    <section className="fsec first">
+      <div className="fgroup">
+        {INCOME_KINDS.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="frow tall"
+            aria-current={incomeKind === kind || undefined}
+            onClick={() => {
+              setIncomeKind(kind)
+              if (kind !== 'reimbursement') setSettlesId(null)
+              backToForm()
+            }}
+          >
+            <span className="frow-main">
+              <span className="frow-title">{t(`share.kind_${kind}`)}</span>
+              <span className="frow-sub">{t(`share.kindSub_${kind}`)}</span>
+            </span>
+            {incomeKind === kind && check}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+
+  const settlesView = (
+    <section className="fsec first">
+      {openDebts.length === 0 ? (
+        <p className="fsec-cap">{t('share.noBillsLong', { name: fromPerson?.name ?? '' })}</p>
+      ) : (
+        <div className="fgroup">
+          {openDebts.map((debt) => (
+            <button
+              key={debt.expenseId}
+              type="button"
+              className="frow tall"
+              aria-current={settlesId === debt.expenseId || undefined}
+              onClick={() => {
+                setSettlesId(debt.expenseId)
+                // Nothing typed yet: what's left on that bill
+                if (!hasValidAmount) setAmount(String(debt.outstanding))
+                backToForm()
+              }}
+            >
+              <span className="frow-main">
+                <span className="frow-title">{billLabel(debt.expenseId)}</span>
+                <span className="frow-sub">
+                  {formatShortDate(debt.date, i18n.language)} · {t(`share.status_${debt.status}`)}
+                </span>
+              </span>
+              <span className="frow-val num">{formatAmount(debt.outstanding, currency)}</span>
+              {settlesId === debt.expenseId && check}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="fsec-cap">{t('share.settlesHint')}</p>
+    </section>
+  )
+
+  const splitLeft = shares ? sharesBalance(parsedAmount || 0, shares) : 0
+  const setShareAmount = (personId: string | null, text: string) =>
+    setShares((current) =>
+      (current ?? []).map((s) => (s.personId === personId ? { ...s, amount: parseMoneyInput(sanitizeMoneyInput(text), { allowNegative: false }) ?? 0 } : s))
+    )
+  const splitView = (
+    <section className="fsec first">
+      <div className="fgroup">
+        {(shares ?? []).map((share) => (
+          <div key={share.personId ?? 'me'} className="frow">
+            <span className={`cico${share.personId === null ? ' me' : ''}`} style={{ '--c': '#5E6AD2' } as React.CSSProperties} aria-hidden="true">
+              {personName(share.personId).slice(0, 1).toUpperCase()}
+            </span>
+            <span className="frow-title">{personName(share.personId)}</span>
+            <input
+              className="frow-input"
+              inputMode="decimal"
+              value={share.amount ? String(share.amount) : ''}
+              placeholder="0"
+              aria-label={t('share.shareOf', { name: personName(share.personId) })}
+              onChange={(e) => setShareAmount(share.personId, e.target.value)}
+            />
+            {share.personId !== null && (
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t('share.removeFromSplit', { name: personName(share.personId) })}
+                onClick={() => setShares((current) => (current ?? []).filter((s) => s.personId !== share.personId))}
+              >
+                <X size={16} strokeWidth={2} />
+              </button>
+            )}
+          </div>
+        ))}
+        {personAdder((id) => setShares((current) => [...(current ?? []), { personId: id, amount: 0 }]))}
+      </div>
+      {activePeople.some((p) => !(shares ?? []).some((s) => s.personId === p.id)) && (
+        <div className="chips px-4">
+          {activePeople
+            .filter((p) => !(shares ?? []).some((s) => s.personId === p.id))
+            .map((p) => (
+              <button key={p.id} type="button" className="chip" onClick={() => setShares((current) => [...(current ?? []), { personId: p.id, amount: 0 }])}>
+                + {p.name}
+              </button>
+            ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4">
+        <span className={`t-cap${splitLeft !== 0 ? ' text-warn' : ''}`}>
+          {splitLeft === 0
+            ? t('share.addsUp', { amount: formatAmount(parsedAmount || 0, currency) })
+            : splitLeft > 0
+              ? t('share.left', { amount: formatAmount(splitLeft, currency) })
+              : t('share.over', { amount: formatAmount(-splitLeft, currency) })}
+        </span>
+        <span className="flex gap-2">
+          <button
+            type="button"
+            className="hpill"
+            disabled={!hasValidAmount || (shares ?? []).length < 2}
+            onClick={() => setShares((current) => splitEqually(parsedAmount, (current ?? []).map((s) => s.personId)))}
+          >
+            {t('share.equally')}
+          </button>
+          <button
+            type="button"
+            className="hpill"
+            onClick={() => {
+              setShares(null)
+              backToForm()
+            }}
+          >
+            {t('share.noSplit')}
+          </button>
+        </span>
+      </div>
+      <p className="fsec-cap">{t('share.splitHint')}</p>
+    </section>
+  )
+
   const views: Record<View, React.ReactNode> = {
+    payer: payerView,
+    split: splitView,
+    kind: kindView,
+    from: fromView,
+    settles: settlesView,
     form,
     category: categoryView,
     account: accountView,
@@ -1684,7 +1999,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         onClose={() => setConfirmingDelete(false)}
         onConfirm={handleDelete}
         title={t(`add.deleteTitle_${type}`)}
-        description={t('add.deleteText')}
+        description={[t('add.deleteText'), linkedPayments > 0 ? t('share.deleteLinked', { count: linkedPayments }) : null].filter(Boolean).join(' ')}
         confirmLabel={t('common.delete')}
         cancelLabel={t('add.keep')}
         danger

@@ -28,6 +28,7 @@ const TABLES: SyncedTable[] = [
   { local: db.templates as never, remote: 'templates', money: 'templates' },
   { local: db.vehicles as never, remote: 'vehicles', money: null },
   { local: db.refuels as never, remote: 'refuels', money: 'refuels' },
+  { local: db.people as never, remote: 'people', money: null },
 ]
 // Rows asked for at a time when downloading
 const PAGE = 1000

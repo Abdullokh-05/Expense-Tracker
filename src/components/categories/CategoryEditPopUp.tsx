@@ -9,6 +9,7 @@ import { useTransactionStore } from '@/store/transactionStore'
 import { CATEGORY_COLORS, CATEGORY_EMOJIS } from '@/lib/constants'
 import { findOtherCategory, getCategoryName, isOtherCategory, pickCategoryColor } from '@/lib/categories'
 import { confirmedInRange } from '@/lib/analytics'
+import { countedAmount } from '@/lib/sharing'
 import { currencySymbol, formatListAmount, formatNumber, getDateRange, parseMoneyInput, sanitizeMoneyInput, roundMoney } from '@/lib/utils'
 import { PopUp } from '@/components/ui/PopUp'
 import { ConfirmDialog } from '@/components/ui/BottomSheet'
@@ -89,7 +90,7 @@ export const CategoryEditPopUp: React.FC<CategoryEditPopUpProps> = ({ isOpen, on
     const inMonth = confirmedInRange(transactions, getDateRange('month')).filter((txn) =>
       isSub ? txn.subcategoryId === category.id : txn.categoryId === category.id
     )
-    return { count: inMonth.length, spent: inMonth.reduce((sum, txn) => roundMoney(sum + txn.amountInBaseCurrency), 0) }
+    return { count: inMonth.length, spent: inMonth.reduce((sum, txn) => roundMoney(sum + countedAmount(txn)), 0) }
   }, [category, transactions, isSub])
 
   // The current icon and colour stay offered even when they aren't in the usual sets

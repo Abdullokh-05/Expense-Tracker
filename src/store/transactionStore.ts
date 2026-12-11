@@ -27,7 +27,7 @@ function sortNewestFirst(transactions: Transaction[]): Transaction[] {
 
 let loadSequence = 0
 
-export const useTransactionStore = create<TransactionStore>((set) => ({
+export const useTransactionStore = create<TransactionStore>((set, get) => ({
   transactions: [],
   isLoading: false,
 
@@ -62,10 +62,14 @@ export const useTransactionStore = create<TransactionStore>((set) => ({
     }))
   },
 
+  // A bill goes with the reimbursements and paying-backs that settle it: without it they
+  // would be money linked to nothing
   removeTransaction: async (id) => {
+    const linked = get().transactions.filter((t) => t.settlesId === id).map((t) => t.id)
+    for (const linkedId of linked) await deleteTransaction(linkedId)
     await deleteTransaction(id)
     set((state) => ({
-      transactions: state.transactions.filter((t) => t.id !== id),
+      transactions: state.transactions.filter((t) => t.id !== id && !linked.includes(t.id)),
     }))
   },
 }))

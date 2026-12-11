@@ -97,6 +97,10 @@
   .cico.unset { background: var(--fill); color: var(--ink-2); font-size: 17px; font-weight: 700; }
   .cico.add { background: var(--accent-soft); color: var(--accent-text); }
   .cico.del { background: var(--danger-fill); color: #FFFFFF; }
+  /* a person: their initial in a round tile; the user in the accent */
+  .cico.me { background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 15px; }
+  .frow .cico:not(.me):not(.add):not(.del):not(.unset):not(.sm):not(.lg) { font-weight: 700; font-size: 15px; color: #FFFFFF; }
+  .frow-input.left { text-align: left; flex: 1 1 auto; }
 
   /* the most used categories, side by side */
   .fgroup.freq { flex-direction: row; justify-content: space-around; padding: 14px 8px 12px; }

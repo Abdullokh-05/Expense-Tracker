@@ -9,6 +9,7 @@ import { useAccountStore } from '@/store/accountStore'
 import { useWishlistStore } from '@/store/wishlistStore'
 import { useTemplateStore } from '@/store/templateStore'
 import { useVehicleStore } from '@/store/vehicleStore'
+import { usePeopleStore } from '@/store/peopleStore'
 
 let queue: Promise<void> = Promise.resolve()
 
@@ -37,5 +38,8 @@ async function reload(): Promise<void> {
     useWishlistStore.getState().loadItems(),
     useTemplateStore.getState().loadTemplates(),
     useVehicleStore.getState().load(),
+    usePeopleStore.getState().load(),
   ])
+  // Names typed as "paid by" before people existed become people
+  await usePeopleStore.getState().adoptPayerNames()
 }

@@ -9,6 +9,7 @@ import { useBudgetStore } from '@/store/budgetStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { getCategoryKind, getCategoryName, subcategoriesOf } from '@/lib/categories'
 import { confirmedInRange } from '@/lib/analytics'
+import { countedAmount } from '@/lib/sharing'
 import { reordered, useSortable } from '@/lib/useSortable'
 import { formatListAmount, getDateRange } from '@/lib/utils'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -48,8 +49,9 @@ export const CategoryPage: React.FC = () => {
     for (const txn of confirmedInRange(transactions, getDateRange('month'))) {
       if (!category || txn.categoryId !== category.id) continue
       count += 1
-      spent.set(category.id, (spent.get(category.id) ?? 0) + txn.amountInBaseCurrency)
-      if (txn.subcategoryId) spent.set(txn.subcategoryId, (spent.get(txn.subcategoryId) ?? 0) + txn.amountInBaseCurrency)
+      const counted = countedAmount(txn)
+      spent.set(category.id, (spent.get(category.id) ?? 0) + counted)
+      if (txn.subcategoryId) spent.set(txn.subcategoryId, (spent.get(txn.subcategoryId) ?? 0) + counted)
     }
     return { count, spent }
   }, [transactions, category])

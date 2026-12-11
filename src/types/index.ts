@@ -48,8 +48,22 @@ export interface Transaction {
   // what was consumed but never touches money: no account, no balance, no limit. Records made
   // before phantoms existed have neither field and are ordinary.
   isPhantom?: boolean
-  // Who paid for a phantom expense
+  // Who paid for a phantom expense: the name as typed, and the person it is
   paidBy?: string | null
+  payerId?: string | null
+  // How an expense splits between the user (personId null) and others; none = all the user's.
+  // Amounts in the transaction's currency, adding up to amount.
+  shares?: Share[] | null
+  // Someone else paid, and the user will pay them back their share
+  owedToPayer?: boolean
+  // Money coming in: what kind it is (none = ordinary income)
+  incomeKind?: IncomeKind | null
+  // Who the money came from (income) or went to (paying someone back)
+  personId?: string | null
+  // The expense a reimbursement or a paying-back settles
+  settlesId?: string | null
+  // Money out that pays someone back: leaves the account, but isn't spending
+  isSettlement?: boolean
   createdAt: string
   updatedAt: string
   // Local only fields
@@ -227,6 +241,30 @@ export type SyncTable =
   | 'templates'
   | 'vehicles'
   | 'refuels'
+  | 'people'
+
+// =====================
+// People: who pays for the user, who shares bills, who owes
+// =====================
+export type IncomeKind = 'income' | 'support' | 'reimbursement' | 'loan' | 'other'
+export type PersonKind = 'family' | 'friend' | 'other'
+
+export interface Share {
+  personId: string | null
+  amount: number
+}
+
+export interface Person {
+  id: string
+  userId: string
+  name: string
+  kind: PersonKind
+  isArchived: boolean
+  createdAt: string
+  updatedAt: string
+  // Local only fields
+  synced?: boolean
+}
 
 // =====================
 // Vehicles and refuelling

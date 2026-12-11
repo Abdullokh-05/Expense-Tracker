@@ -21,6 +21,7 @@ import { useCategoryStore } from '@/store/categoryStore'
 import { useBudgetStore } from '@/store/budgetStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useUiStore } from '@/store/uiStore'
+import { countedAmount } from '@/lib/sharing'
 import { confirmedInRange, getCategorySpending, getPeriodBuckets, getSubcategorySpending, sumByType } from '@/lib/analytics'
 import type { PeriodBucket } from '@/lib/analytics'
 import { getCategoryName } from '@/lib/categories'
@@ -259,7 +260,7 @@ export const StatsPage: React.FC = () => {
           const category = categories.find((c) => c.id === budget.categoryId)
           const spent = period
             .filter((txn) => txn.type === 'expense' && !txn.isPhantom && txn.categoryId === budget.categoryId)
-            .reduce((sum, txn) => roundMoney(sum + txn.amountInBaseCurrency), 0)
+            .reduce((sum, txn) => roundMoney(sum + countedAmount(txn)), 0)
           return { category, limit: budget.monthlyLimit, spent, percent: Math.round((spent / budget.monthlyLimit) * 100) }
         })
         .filter((item): item is typeof item & { category: Category } => Boolean(item.category && !item.category.isArchived))

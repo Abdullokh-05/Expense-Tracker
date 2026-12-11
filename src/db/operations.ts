@@ -11,6 +11,7 @@ import type {
   TransactionTemplate,
   Vehicle,
   Refuel,
+  Person,
   AppSettings,
   SyncQueueItem,
   SyncOperation,
@@ -255,6 +256,28 @@ export async function createTemplate(
 export async function deleteTemplate(id: string): Promise<void> {
   await db.templates.delete(id)
   await addToSyncQueue('templates', 'delete', id, { id })
+}
+
+// =====================
+// People
+// =====================
+export async function getPeople(userId = 'guest'): Promise<Person[]> {
+  const people = await db.people.where('userId').equals(userId).toArray()
+  return people.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+}
+
+export async function createPerson(data: Omit<Person, 'id' | 'createdAt' | 'updatedAt' | 'synced'>): Promise<Person> {
+  const now = nowISO()
+  const person: Person = { ...data, id: generateId(), createdAt: now, updatedAt: now, synced: false }
+  await db.people.add(person)
+  await addToSyncQueue('people', 'create', person.id, person)
+  return person
+}
+
+export async function updatePerson(id: string, patch: Partial<Person>): Promise<void> {
+  await db.people.update(id, { ...patch, updatedAt: nowISO(), synced: false })
+  const full = await db.people.get(id)
+  if (full) await addToSyncQueue('people', 'update', id, full)
 }
 
 // =====================

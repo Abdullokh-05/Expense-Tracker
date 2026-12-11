@@ -14,6 +14,7 @@ import type {
   AppSettings,
   Vehicle,
   Refuel,
+  Person,
 } from '@/types'
 import { MINOR_UNITS_BACKUP_ID, toStored, type MoneyTable } from './money'
 
@@ -37,6 +38,7 @@ export class XarajatDB extends Dexie {
   migrationBackups!: Table<MigrationBackup>
   vehicles!: Table<Vehicle>
   refuels!: Table<Refuel>
+  people!: Table<Person>
 
   constructor() {
     super('xarajat-db')
@@ -112,6 +114,11 @@ export class XarajatDB extends Dexie {
     this.version(5).stores({
       vehicles: 'id, userId, createdAt',
       refuels: 'id, userId, vehicleId, date, transactionId',
+    })
+
+    // People who pay, share and owe. A new table; transactions only gain optional fields.
+    this.version(6).stores({
+      people: 'id, userId, createdAt',
     })
   }
 }

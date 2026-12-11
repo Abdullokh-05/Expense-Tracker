@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Account, Category, Transaction } from '@/types'
 import { formatDayLabel, formatListAmount } from '@/lib/utils'
+import { countedAmount } from '@/lib/sharing'
 import { TransactionItem } from '@/components/transactions/TransactionItem'
 
 interface HistoryListProps {
@@ -41,7 +42,8 @@ export const HistoryList: React.FC<HistoryListProps> = ({
     const totals = new Map<string, number>()
     for (const txn of totalsFrom) {
       if (txn.type === 'transfer') continue
-      const signed = txn.isPhantom ? 0 : txn.type === 'income' ? txn.amountInBaseCurrency : -txn.amountInBaseCurrency
+      // The user's own money: their share of what they paid, ordinary income
+      const signed = txn.isPhantom ? 0 : txn.type === 'income' ? countedAmount(txn) : -countedAmount(txn)
       totals.set(txn.date, (totals.get(txn.date) ?? 0) + signed)
     }
     return totals

@@ -9,6 +9,7 @@ import type {
   TransactionTemplate,
   Vehicle,
   Refuel,
+  Person,
   WishlistItem,
 } from '@/types'
 import { todayDate } from '@/lib/utils'
@@ -81,6 +82,7 @@ interface BackupFile {
   templates: TransactionTemplate[]
   vehicles: Vehicle[]
   refuels: Refuel[]
+  people: Person[]
 }
 
 export async function exportBackup(userId: string, baseCurrency: string): Promise<void> {
@@ -98,6 +100,7 @@ export async function exportBackup(userId: string, baseCurrency: string): Promis
     templates: allFromStored('templates', await db.templates.where('userId').equals(userId).toArray()),
     vehicles: await db.vehicles.where('userId').equals(userId).toArray(),
     refuels: allFromStored('refuels', await db.refuels.where('userId').equals(userId).toArray()),
+    people: await db.people.where('userId').equals(userId).toArray(),
   }
   downloadFile(`xarajat_backup_${todayDate()}.json`, JSON.stringify(backup, null, 2), 'application/json')
 }
@@ -116,8 +119,9 @@ function parseBackup(text: string): BackupFile {
     // …and backups from before vehicles, their cars and refuels
     data.vehicles ??= []
     data.refuels ??= []
+    data.people ??= []
   }
-  const tables = ['transactions', 'categories', 'budgets', 'recurringTransactions', 'accounts', 'wishlistItems', 'templates', 'vehicles', 'refuels'] as const
+  const tables = ['transactions', 'categories', 'budgets', 'recurringTransactions', 'accounts', 'wishlistItems', 'templates', 'vehicles', 'refuels', 'people'] as const
 
   const valid =
     data?.app === 'xarajat' &&
@@ -151,7 +155,7 @@ export async function restoreBackup(
 
   await db.transaction(
     'rw',
-    [db.transactions, db.categories, db.budgets, db.recurringTransactions, db.accounts, db.wishlistItems, db.templates, db.vehicles, db.refuels],
+    [db.transactions, db.categories, db.budgets, db.recurringTransactions, db.accounts, db.wishlistItems, db.templates, db.vehicles, db.refuels, db.people],
     async () => {
       await db.transactions.where('userId').equals(userId).delete()
       await db.categories.where('userId').equals(userId).delete()
@@ -162,6 +166,7 @@ export async function restoreBackup(
       await db.templates.where('userId').equals(userId).delete()
       await db.vehicles.where('userId').equals(userId).delete()
       await db.refuels.where('userId').equals(userId).delete()
+      await db.people.where('userId').equals(userId).delete()
 
       await db.transactions.bulkPut(own(backup.transactions, 'transactions'))
       await db.categories.bulkPut(own(backup.categories))
@@ -172,6 +177,7 @@ export async function restoreBackup(
       await db.templates.bulkPut(own(backup.templates, 'templates'))
       await db.vehicles.bulkPut(own(backup.vehicles))
       await db.refuels.bulkPut(own(backup.refuels, 'refuels'))
+      await db.people.bulkPut(own(backup.people))
     }
   )
 

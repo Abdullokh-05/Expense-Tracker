@@ -16,6 +16,7 @@ import {
   RefreshCw,
   CalendarClock,
   CarFront,
+  Users,
   Smartphone,
   Sparkles,
   Star,
@@ -351,6 +352,7 @@ export const SettingsPage: React.FC = () => {
           chevron
           to="/settings/planned"
         />
+        <Row icon={<Users {...ICON} />} title={t('share.title')} subtitle={t('share.settingsSub')} chevron to="/people" />
         <Row icon={<CarFront {...ICON} />} title={t('fuel.title')} subtitle={t('fuel.settingsSub')} value={vehicleCount || undefined} chevron to="/vehicles" />
         <Row icon={<Zap {...ICON} />} title={t('sets.templates')} value={templates.length} chevron onClick={() => setPanel('templates')} />
         <Row icon={<Coins {...ICON} />} title={t('sets.mainCurrency')} value={base} chevron onClick={() => setPanel('currency')} />

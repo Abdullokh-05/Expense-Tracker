@@ -11,6 +11,7 @@ import { toast } from '@/components/ui/Toast'
 export function useTransactionActions() {
   const { t } = useTranslation()
   const removeTransaction = useTransactionStore((s) => s.removeTransaction)
+  const transactions = useTransactionStore((s) => s.transactions)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -24,6 +25,9 @@ export function useTransactionActions() {
     }
   }
 
+  // Reimbursements and paying-backs that go with the bill being deleted
+  const linkedCount = deletingId ? transactions.filter((t) => t.settlesId === deletingId).length : 0
+
   const dialogs = (
     <>
       <AddTransactionSheet
@@ -36,7 +40,7 @@ export function useTransactionActions() {
         onClose={() => setDeletingId(null)}
         onConfirm={handleDelete}
         title={t('transaction.confirmDelete')}
-        description={t('transaction.deleteWarning')}
+        description={[t('transaction.deleteWarning'), linkedCount > 0 ? t('share.deleteLinked', { count: linkedCount }) : null].filter(Boolean).join(' ')}
         confirmLabel={t('transaction.delete')}
         danger
       />

@@ -22,7 +22,15 @@ export const AttentionCards: React.FC<{ onEdit: (transaction: Transaction) => vo
   const [listOpen, setListOpen] = useState(false)
 
   const toPay = transactions.filter((txn) => txn.status === 'pending')
-  const uncategorized = transactions.filter((txn) => txn.status === 'confirmed' && txn.type !== 'transfer' && !txn.categoryId)
+  const uncategorized = transactions.filter(
+    (txn) =>
+      txn.status === 'confirmed' &&
+      txn.type !== 'transfer' &&
+      !txn.categoryId &&
+      !txn.isSettlement &&
+      txn.incomeKind !== 'reimbursement' &&
+      txn.incomeKind !== 'loan'
+  )
   const signed = (txn: Transaction) =>
     masked ? MASK : formatListAmount(txn.type === 'income' ? txn.amount : -txn.amount, txn.currency, base, txn.type === 'income')
 

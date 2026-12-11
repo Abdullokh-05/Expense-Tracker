@@ -2,6 +2,8 @@ import React, { useRef } from 'react'
 import type { Transaction, Category, Account } from '@/types'
 import { formatAmount, formatListAmount, MASK } from '@/lib/utils'
 import { getCategoryName } from '@/lib/categories'
+import { personalShare } from '@/lib/sharing'
+import { usePeopleStore } from '@/store/peopleStore'
 import { ArrowLeftRight, Pencil, Repeat, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -101,6 +103,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
     onEdit(transaction)
   }
 
+  const people = usePeopleStore((st) => st.people)
   const isTransfer = transaction.type === 'transfer'
   const isIncome = transaction.type === 'income'
   // "Машина › Бензин" when the entry has a subcategory
@@ -116,11 +119,24 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
     ? transaction.note || t('transaction.transfer')
     : transaction.note || categoryName
   // "Card → Cash" for a transfer; otherwise the account, plus the category when the title is a note
+  // Who paid, who it came from or went to: the person's name now, else the name as typed
+  const personName = (id: string | null | undefined) => (id ? people.find((p) => p.id === id)?.name : undefined)
+  const payerName = personName(transaction.payerId) ?? transaction.paidBy ?? '?'
+  const kind = transaction.incomeKind
+  const counterpart = personName(transaction.personId)
   const details = isTransfer
     ? [accountName, toAccountName].filter(Boolean).join(' → ')
     : transaction.isPhantom
-      ? [t('phantom.paidByName', { name: transaction.paidBy ?? '?' }), transaction.note ? categoryName : null].filter(Boolean).join(' · ')
-      : [accountName, transaction.note ? categoryName : null].filter(Boolean).join(' · ')
+      ? [t('phantom.paidByName', { name: payerName }), transaction.note ? categoryName : null].filter(Boolean).join(' · ')
+      : transaction.isSettlement
+        ? [t('share.paidBackTo', { name: counterpart ?? '?' }), accountName].filter(Boolean).join(' · ')
+        : isIncome && kind && kind !== 'income'
+          ? [counterpart ? t(`share.kindFrom_${kind}`, { name: counterpart }) : t(`share.kind_${kind}`), accountName].filter(Boolean).join(' · ')
+          : [accountName, transaction.note ? categoryName : null].filter(Boolean).join(' · ')
+  // A split bill: the whole bill is what moved, the user's share is what they spent
+  const mine = transaction.shares?.some((s) => s.personId !== null) ? personalShare(transaction) : null
+  // Money that moves but isn't income or spending reads quieter
+  const neutral = Boolean(transaction.isSettlement) || kind === 'reimbursement' || kind === 'loan'
 
   const amount = masked
     ? MASK
@@ -179,7 +195,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
           style={isTransfer ? undefined : ({ '--c': category?.color ?? '#8E8E93' } as React.CSSProperties)}
           aria-hidden="true"
         >
-          {isTransfer ? <ArrowLeftRight size={20} strokeWidth={1.75} /> : subcategory?.icon ?? category?.icon ?? '❔'}
+          {isTransfer ? <ArrowLeftRight size={20} strokeWidth={1.75} /> : subcategory?.icon ?? category?.icon ?? (kind === 'loan' ? '🤝' : neutral ? '↩️' : '❔')}
         </span>
         <span className="tx-main">
           <span className="tx-title">
@@ -196,8 +212,9 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
           {details && <span className="tx-sub">{details}</span>}
         </span>
         <span className="tx-end">
-          <span className={`amt${isIncome ? ' in' : ''}${isTransfer ? ' tr' : ''}${masked ? ' masked' : ''}`}>{amount}</span>
+          <span className={`amt${isIncome && !neutral ? ' in' : ''}${isTransfer || neutral ? ' tr' : ''}${masked ? ' masked' : ''}`}>{amount}</span>
           {converted && <span className="amt-sub">{converted}</span>}
+          {mine !== null && !masked && <span className="amt-sub">{t('share.yours', { amount: formatAmount(mine, transaction.currency) })}</span>}
         </span>
       </button>
 
