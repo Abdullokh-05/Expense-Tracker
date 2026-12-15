@@ -19,6 +19,10 @@ export interface Share {
   // That person paid their part themselves at the till: it never went through the user's
   // account, and they owe nothing for it
   paidDirectly?: boolean
+  // The user paid it and this person gave it back into this account: the return is recorded
+  // there as a reimbursement (returnId), linked to the bill
+  returnedTo?: string | null
+  returnId?: string | null
 }
 
 // The fields of a transaction this module reads

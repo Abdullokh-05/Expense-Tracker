@@ -254,6 +254,10 @@ export interface Share {
   amount: number
   // They paid their part themselves: not from the user's account, not owed
   paidDirectly?: boolean
+  // The user paid it and this person gave it back into this account: the return is recorded
+  // there as a reimbursement (returnId), linked to the bill
+  returnedTo?: string | null
+  returnId?: string | null
 }
 
 export interface Person {

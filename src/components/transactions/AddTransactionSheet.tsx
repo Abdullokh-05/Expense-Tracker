@@ -42,7 +42,7 @@ import { useAccountStore } from '@/store/accountStore'
 import { useTemplateStore } from '@/store/templateStore'
 import { useVehicleStore } from '@/store/vehicleStore'
 import { usePeopleStore } from '@/store/peopleStore'
-import { personalShare, receivables, sharesBalance, splitEqually } from '@/lib/sharing'
+import { receivables, splitEqually } from '@/lib/sharing'
 import { useUiStore } from '@/store/uiStore'
 import { useConverter, useRatesStore } from '@/store/ratesStore'
 import { suggestCategory } from '@/db/operations'
@@ -349,7 +349,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         : undefined
       setPayerId(transaction?.isPhantom ? (transaction.payerId ?? payerByName ?? null) : null)
       setOwedToPayer(Boolean(transaction?.owedToPayer))
-      setShares(transaction?.shares ?? null)
+      const theirs = (transaction?.shares ?? []).filter((s) => s.personId !== null)
+      setShares(theirs.length > 0 ? theirs : null)
       setIncomeKind(transaction?.incomeKind ?? 'income')
       setFromPersonId(transaction?.personId ?? null)
       setSettlesId(transaction?.settlesId ?? null)
@@ -413,6 +414,11 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
 
   const parsedAmount = parseAmount(amount)
   const hasValidAmount = !isNaN(parsedAmount) && parsedAmount > 0
+  // Others' parts of the bill; the user's is what's left of it
+  const others = (shares ?? []).filter((s) => s.personId !== null)
+  const myPart = roundMoney((parsedAmount || 0) - others.reduce((sum, s) => sum + s.amount, 0))
+  // What leaves the user's account: the bill, less what friends paid themselves at the till
+  const fromMyAccount = roundMoney((parsedAmount || 0) - others.filter((s) => s.paidDirectly).reduce((sum, s) => sum + s.amount, 0))
 
   // What arrives in the receiving account of a transfer: the same amount, or when the
   // currencies differ, what was typed, falling back to today's rate
@@ -512,9 +518,9 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
       setKeypadOn(true)
       return
     }
-    const realShares = type === 'expense' && shares && shares.some((s) => s.personId !== null) ? shares : null
-    if (realShares && sharesBalance(parsedAmount, realShares) !== 0) {
-      toast.error(t('share.mustAddUp', { amount: formatAmount(parsedAmount, currency) }))
+    const realShares = type === 'expense' && others.length > 0 ? [{ personId: null, amount: myPart }, ...others] : null
+    if (realShares && myPart < 0) {
+      toast.error(t('share.tooMuch', { amount: formatAmount(parsedAmount, currency) }))
       openView('split')
       return
     }
@@ -603,6 +609,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
         // An entry whose planned payment was deleted can start a new one
         const recurringTransactionId = planned?.id ?? (await startPlanned())
         await editTransaction(transaction.id, { ...fields, recurringTransactionId, ...(paying ? { status: 'confirmed' as const } : {}) })
+        await syncReturns(transaction.id, realShares, transaction.shares ?? null, what)
         announce({ amount: parsedAmount, currency, type, what })
       } else {
         const recurringTransactionId = await startPlanned()
@@ -616,6 +623,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
           recurringTransactionId,
         })
         if (!phantom) localStorage.setItem(LAST_ACCOUNT_KEY, account!.id)
+        // Money friends gave back into an account, linked to this bill (Undo takes it too)
+        await syncReturns(created.id, realShares, null, what)
         if (saveAsTemplate && type !== 'transfer' && !phantom) await saveTemplate(finalCategoryId, finalSubcategoryId)
         // Cashback and the fee go in as their own entries on the same account
         const extras = account ? await addExtras(account, what) : []
@@ -693,6 +702,70 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     ...(cashbackAmount > 0 ? [`+${formatAmount(cashbackAmount, currency)} ${t('extras.cashbackShort')}`] : []),
     ...(feeAmount > 0 ? [`−${formatAmount(feeAmount, currency)} ${t('extras.feeShort')}`] : []),
   ]
+
+  // A friend who gave their part back into one of the user's accounts: that money goes in there
+  // as a reimbursement linked to the bill, kept in step with it. Changing the account, the
+  // amount or how they paid updates or removes it; the bill remembers its id.
+  const syncReturns = async (expenseId: string, saved: Share[] | null, previous: Share[] | null, what: string) => {
+    const before = (previous ?? []).filter((s) => s.personId !== null)
+    const exists = (id: string | null | undefined) => Boolean(id && useTransactionStore.getState().transactions.some((x) => x.id === id))
+    let changed = false
+    const updated: Share[] = []
+    for (const share of saved ?? []) {
+      if (share.personId === null) {
+        updated.push(share)
+        continue
+      }
+      let returnId = before.find((s) => s.personId === share.personId)?.returnId ?? null
+      const into = share.returnedTo && !share.paidDirectly ? allAccounts.find((a) => a.id === share.returnedTo) : undefined
+      if (into && share.amount > 0) {
+        const intoRate = into.currency === base ? 1 : convert(1, into.currency, base) ?? 1
+        const label = `${t('share.kind_reimbursement')} · ${what}`
+        const income = {
+          type: 'income' as const,
+          amount: share.amount,
+          currency: into.currency,
+          amountInBaseCurrency: roundMoney(share.amount * intoRate),
+          exchangeRate: intoRate,
+          categoryId: null,
+          subcategoryId: null,
+          accountId: into.id,
+          toAccountId: null,
+          toAmount: null,
+          date,
+          note: label,
+          noteOriginal: label,
+          paymentMethod: paymentMethodOf(into),
+          incomeKind: 'reimbursement' as const,
+          personId: share.personId,
+          settlesId: expenseId,
+        }
+        if (exists(returnId)) await editTransaction(returnId!, income)
+        else {
+          const made = await addTransaction({
+            ...income,
+            userId: settings.userId,
+            status: 'confirmed',
+            noteLanguage: null,
+            translationConfidence: null,
+            recurringTransactionId: null,
+          })
+          returnId = made.id
+          changed = true
+        }
+      } else if (returnId) {
+        if (exists(returnId)) await removeTransaction(returnId)
+        returnId = null
+        changed = true
+      }
+      updated.push({ ...share, returnId })
+    }
+    // Someone taken out of the split takes their return with them
+    for (const gone of before.filter((s) => s.returnId && !(saved ?? []).some((x) => x.personId === s.personId))) {
+      if (exists(gone.returnId)) await removeTransaction(gone.returnId!)
+    }
+    if (changed) await editTransaction(expenseId, { shares: updated })
+  }
 
   // Keeps the entry as it is filled in now, for one-tap reuse later
   const saveTemplate = async (categoryId: string, subcategoryId: string) => {
@@ -1297,19 +1370,8 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 </span>
               }
               title={t('share.split')}
-              value={
-                shares && shares.some((s) => s.personId !== null)
-                  ? t(shares.some((s) => s.personId !== null && s.paidDirectly) ? 'share.splitSummaryDirect' : 'share.splitSummary', {
-                      mine: formatAmount(personalShare({ id: '', type: 'expense', status: 'confirmed', date, amount: parsedAmount || 0, amountInBaseCurrency: 0, shares }), currency),
-                      count: shares.filter((s) => s.personId !== null).length,
-                    })
-                  : t('add.off')
-              }
-              onClick={() => {
-                // Opening it the first time starts with the user's whole share
-                if (!shares) setShares([{ personId: null, amount: hasValidAmount ? parsedAmount : 0 }])
-                openView('split')
-              }}
+              value={others.length > 0 ? t('share.splitSummary', { mine: formatAmount(myPart, currency), count: others.length }) : t('add.off')}
+              onClick={() => openView('split')}
             />
           )}
           {!isTransfer && !phantom && planned ? (
@@ -1830,15 +1892,41 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     </section>
   )
 
-  const splitLeft = shares ? sharesBalance(parsedAmount || 0, shares) : 0
   const setShareAmount = (personId: string | null, text: string) =>
     setShares((current) =>
       (current ?? []).map((s) => (s.personId === personId ? { ...s, amount: parseMoneyInput(sanitizeMoneyInput(text), { allowNegative: false }) ?? 0 } : s))
     )
+  // Someone new in the split paid their own part: only the user's part is theirs to pay
+  const addToSplit = (personId: string) => setShares((current) => [...(current ?? []), { personId, amount: 0, paidDirectly: true }])
+  // How they paid: themselves at the till, back into one of the user's accounts, or still owe it
+  const returnMode = (share: Share) => (share.paidDirectly ? 'direct' : share.returnedTo ? share.returnedTo : 'later')
+  const setReturnMode = (personId: string | null, mode: string) =>
+    setShares((current) =>
+      (current ?? []).map((s) =>
+        s.personId !== personId
+          ? s
+          : mode === 'direct'
+            ? { ...s, paidDirectly: true, returnedTo: null }
+            : mode === 'later'
+              ? { ...s, paidDirectly: false, returnedTo: null }
+              : { ...s, paidDirectly: false, returnedTo: mode }
+      )
+    )
+  const returnAccounts = allAccounts.filter((a) => !a.isArchived)
   const splitView = (
     <section className="fsec first">
       <div className="fgroup">
-        {(shares ?? []).map((share) => (
+        <div className="frow">
+          <span className="cico me" aria-hidden="true">
+            {personName(null).slice(0, 1).toUpperCase()}
+          </span>
+          <span className="frow-main">
+            <span className="frow-title">{t('share.yourPart')}</span>
+            <span className="frow-sub">{t('share.yourPartSub', { amount: formatAmount(parsedAmount || 0, currency) })}</span>
+          </span>
+          <span className={`frow-val num${myPart < 0 ? ' req' : ''}`}>{formatAmount(myPart, currency)}</span>
+        </div>
+        {others.map((share) => (
           <div key={share.personId ?? 'me'} className="frow split-row">
             <span className={`cico${share.personId === null ? ' me' : ''}`} style={{ '--c': '#5E6AD2' } as React.CSSProperties} aria-hidden="true">
               {personName(share.personId).slice(0, 1).toUpperCase()}
@@ -1862,49 +1950,46 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 <X size={16} strokeWidth={2} />
               </button>
             )}
-            {share.personId !== null && (
-              <button
-                type="button"
-                className={`paid-toggle${share.paidDirectly ? ' on' : ''}`}
-                aria-pressed={Boolean(share.paidDirectly)}
-                onClick={() =>
-                  setShares((current) =>
-                    (current ?? []).map((s) => (s.personId === share.personId ? { ...s, paidDirectly: !s.paidDirectly } : s))
-                  )
-                }
-              >
-                {share.paidDirectly ? t('share.paidThemselves') : t('share.owesYouToggle')}
-              </button>
-            )}
+            <label className="return-to">
+              <select value={returnMode(share)} aria-label={t('share.returnedTo')} onChange={(e) => setReturnMode(share.personId, e.target.value)}>
+                <option value="direct">{t('share.noAccount')}</option>
+                {returnAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {t('share.returnedInto', { account: a.name })}
+                  </option>
+                ))}
+                <option value="later">{t('share.willReturn')}</option>
+              </select>
+            </label>
           </div>
         ))}
-        {personAdder((id) => setShares((current) => [...(current ?? []), { personId: id, amount: 0 }]))}
+        {personAdder(addToSplit)}
       </div>
       {activePeople.some((p) => !(shares ?? []).some((s) => s.personId === p.id)) && (
         <div className="chips px-4">
           {activePeople
             .filter((p) => !(shares ?? []).some((s) => s.personId === p.id))
             .map((p) => (
-              <button key={p.id} type="button" className="chip" onClick={() => setShares((current) => [...(current ?? []), { personId: p.id, amount: 0 }])}>
+              <button key={p.id} type="button" className="chip" onClick={() => addToSplit(p.id)}>
                 + {p.name}
               </button>
             ))}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4">
-        <span className={`t-cap${splitLeft !== 0 ? ' text-warn' : ''}`}>
-          {splitLeft === 0
-            ? t('share.addsUp', { amount: formatAmount(parsedAmount || 0, currency) })
-            : splitLeft > 0
-              ? t('share.left', { amount: formatAmount(splitLeft, currency) })
-              : t('share.over', { amount: formatAmount(-splitLeft, currency) })}
+        <span className={`t-cap${myPart < 0 ? ' text-warn' : ''}`}>
+          {myPart < 0 ? t('share.tooMuch', { amount: formatAmount(parsedAmount || 0, currency) }) : t('share.fromYourAccount', { amount: formatAmount(fromMyAccount, currency) })}
         </span>
         <span className="flex gap-2">
           <button
             type="button"
             className="hpill"
-            disabled={!hasValidAmount || (shares ?? []).length < 2}
-            onClick={() => setShares((current) => splitEqually(parsedAmount, (current ?? []).map((s) => s.personId)))}
+            disabled={!hasValidAmount || others.length === 0}
+            onClick={() => {
+              // Everyone the same, the user included; the tiyin left over is the user's
+              const equal = splitEqually(parsedAmount, [null, ...others.map((s) => s.personId)])
+              setShares((current) => (current ?? []).map((s) => ({ ...s, amount: equal.find((e) => e.personId === s.personId)?.amount ?? s.amount })))
+            }}
           >
             {t('share.equally')}
           </button>

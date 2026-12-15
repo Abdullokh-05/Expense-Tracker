@@ -123,6 +123,17 @@ test('a friend paying their own share at the till: only the user’s part leaves
   )
 })
 
+test('a friend giving their part back into another account: the bill is paid in full, the return settles it', () => {
+  const bill = txn({ amount: 30_000, shares: [{ personId: null, amount: 21_000 }, { personId: 'friend', amount: 9_000, returnedTo: 'cash', returnId: 'r1' }] })
+  const back = txn({ id: 'r1', type: 'income', amount: 9_000, incomeKind: 'reimbursement', personId: 'friend', settlesId: bill.id })
+  // The card paid 30 000; the cash account got 9 000 back: 21 000 out overall, none of it income
+  assert.equal(paidFromAccount(bill), 30_000)
+  assert.equal(cashFlow([bill, back]), -21_000)
+  assert.equal(countedAmount(bill), 21_000)
+  assert.equal(countedAmount(back), 0)
+  assert.equal(receivables([bill, back])[0].status, 'settled')
+})
+
 test('the user owes their share of a bill someone else paid and asked back', () => {
   const bill = txn({ amount: 120_000, isPhantom: true, payerId: 'aziz', owedToPayer: true, shares: [{ personId: null, amount: 60_000 }, { personId: 'aziz', amount: 60_000 }] })
   assert.equal(payables([bill])[0].outstanding, 60_000)
