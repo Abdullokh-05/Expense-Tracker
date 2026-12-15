@@ -1299,7 +1299,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
               title={t('share.split')}
               value={
                 shares && shares.some((s) => s.personId !== null)
-                  ? t('share.splitSummary', {
+                  ? t(shares.some((s) => s.personId !== null && s.paidDirectly) ? 'share.splitSummaryDirect' : 'share.splitSummary', {
                       mine: formatAmount(personalShare({ id: '', type: 'expense', status: 'confirmed', date, amount: parsedAmount || 0, amountInBaseCurrency: 0, shares }), currency),
                       count: shares.filter((s) => s.personId !== null).length,
                     })
@@ -1839,7 +1839,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
     <section className="fsec first">
       <div className="fgroup">
         {(shares ?? []).map((share) => (
-          <div key={share.personId ?? 'me'} className="frow">
+          <div key={share.personId ?? 'me'} className="frow split-row">
             <span className={`cico${share.personId === null ? ' me' : ''}`} style={{ '--c': '#5E6AD2' } as React.CSSProperties} aria-hidden="true">
               {personName(share.personId).slice(0, 1).toUpperCase()}
             </span>
@@ -1860,6 +1860,20 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 onClick={() => setShares((current) => (current ?? []).filter((s) => s.personId !== share.personId))}
               >
                 <X size={16} strokeWidth={2} />
+              </button>
+            )}
+            {share.personId !== null && (
+              <button
+                type="button"
+                className={`paid-toggle${share.paidDirectly ? ' on' : ''}`}
+                aria-pressed={Boolean(share.paidDirectly)}
+                onClick={() =>
+                  setShares((current) =>
+                    (current ?? []).map((s) => (s.personId === share.personId ? { ...s, paidDirectly: !s.paidDirectly } : s))
+                  )
+                }
+              >
+                {share.paidDirectly ? t('share.paidThemselves') : t('share.owesYouToggle')}
               </button>
             )}
           </div>

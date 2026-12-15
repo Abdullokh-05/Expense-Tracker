@@ -982,7 +982,7 @@
     "split": "Bo‘lish",
     "splitSummary_one": "Siz {{mine}} · +{{count}} kishi",
     "splitSummary_other": "Siz {{mine}} · +{{count}} kishi",
-    "splitHint": "Xarajatingizga faqat sizning ulushingiz kiradi. Boshqalarning ulushi qaytarishmaguncha sizga qarz.",
+    "splitHint": "Xarajatingizga faqat ulushingiz kiradi. Ism ostini bosing: odam o‘z ulushini o‘zi to‘laganmi yoki sizga qarzdormi.",
     "shareOf": "{{name}} ulushi",
     "removeFromSplit": "{{name}}ni olib tashlash",
     "equally": "Teng",
@@ -1079,6 +1079,10 @@
     "supportShort": "{{amount}} bergan",
     "howItWorks": "Xarajatingizga har bir hisobdan faqat ulushingiz kiradi. Qaytarish — qaytarish, qarz — qarz: ikkalasi ham daromad emas. O‘z hisoblaringiz orasidagi o‘tkazmalar ham daromad, ham xarajat emas.",
     "deleteLinked_one": "Unga bog‘langan {{count}} ta qaytarish ham o‘chadi.",
-    "deleteLinked_other": "Unga bog‘langan {{count}} ta qaytarish ham o‘chadi."
+    "deleteLinked_other": "Unga bog‘langan {{count}} ta qaytarish ham o‘chadi.",
+    "paidThemselves": "O‘zi to‘lagan",
+    "owesYouToggle": "Sizga qarzdor",
+    "splitSummaryDirect_one": "Siz {{mine}} · +{{count}} kishi o‘zi to‘lagan",
+    "splitSummaryDirect_other": "Siz {{mine}} · +{{count}} kishi o‘zi to‘lagan"
   }
 }

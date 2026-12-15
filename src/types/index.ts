@@ -252,6 +252,8 @@ export type PersonKind = 'family' | 'friend' | 'other'
 export interface Share {
   personId: string | null
   amount: number
+  // They paid their part themselves: not from the user's account, not owed
+  paidDirectly?: boolean
 }
 
 export interface Person {

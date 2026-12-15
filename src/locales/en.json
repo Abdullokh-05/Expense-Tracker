@@ -982,7 +982,7 @@
     "split": "Split",
     "splitSummary_one": "You {{mine}} · +{{count}} person",
     "splitSummary_other": "You {{mine}} · +{{count}} people",
-    "splitHint": "Only your share counts as your spending. Theirs is owed to you until they pay it back.",
+    "splitHint": "Only your share counts as your spending. Tap under a name to say whether they paid their part themselves or owe it to you.",
     "shareOf": "{{name}}’s share",
     "removeFromSplit": "Remove {{name}}",
     "equally": "Equally",
@@ -1079,6 +1079,10 @@
     "supportShort": "gave {{amount}}",
     "howItWorks": "Your spending counts only your share of each bill. Money paid back to you is a reimbursement, a loan is a loan: neither is income. Moving money between your own accounts is neither.",
     "deleteLinked_one": "Its {{count}} linked payment back is deleted too.",
-    "deleteLinked_other": "Its {{count}} linked payments back are deleted too."
+    "deleteLinked_other": "Its {{count}} linked payments back are deleted too.",
+    "paidThemselves": "Paid own share",
+    "owesYouToggle": "Owes you",
+    "splitSummaryDirect_one": "You {{mine}} · +{{count}} paid their own",
+    "splitSummaryDirect_other": "You {{mine}} · +{{count}} paid their own"
   }
 }

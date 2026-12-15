@@ -1,6 +1,7 @@
 import type { Account, AccountType, PaymentMethod, Transaction } from '@/types'
 import type { TFunction } from 'i18next'
 import { sumMoney } from '@/lib/utils'
+import { paidFromAccount } from '@/lib/sharing'
 
 // Converts an amount between currencies at today's rates; null when no rate is known
 export type Converter = (amount: number, from: string, to: string) => number | null
@@ -16,10 +17,12 @@ function accountDelta(
 
   // A transaction is normally in its account's currency. Records made before accounts existed
   // may not be; those fall back to the base-currency value they were recorded at.
+  // A split bill where others paid their own shares takes only what left the account
+  const part = txn.type === 'expense' && txn.amount > 0 ? paidFromAccount(txn) / txn.amount : 1
   const leaving = () => {
-    if (txn.currency === account.currency) return txn.amount
-    if (account.currency === baseCurrency) return txn.amountInBaseCurrency
-    return convert(txn.amountInBaseCurrency, baseCurrency, account.currency) ?? 0
+    if (txn.currency === account.currency) return part === 1 ? txn.amount : paidFromAccount(txn)
+    if (account.currency === baseCurrency) return txn.amountInBaseCurrency * part
+    return (convert(txn.amountInBaseCurrency, baseCurrency, account.currency) ?? 0) * part
   }
 
   if (txn.type === 'transfer') {

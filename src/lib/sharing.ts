@@ -16,6 +16,9 @@ export type IncomeKind = 'income' | 'support' | 'reimbursement' | 'loan' | 'othe
 export interface Share {
   personId: string | null
   amount: number
+  // That person paid their part themselves at the till: it never went through the user's
+  // account, and they owe nothing for it
+  paidDirectly?: boolean
 }
 
 // The fields of a transaction this module reads
@@ -54,6 +57,15 @@ export function personalShare(txn: SharedTxn): number {
 // One person's share of an expense, in its own currency
 export function shareOf(txn: SharedTxn, personId: string): number {
   return round2((txn.shares ?? []).filter((s) => s.personId === personId).reduce((sum, s) => sum + s.amount, 0))
+}
+
+// What of an expense left the user's own account: the bill, less the shares others paid
+// themselves. Nothing when someone else paid the whole bill.
+export function paidFromAccount(txn: SharedTxn): number {
+  if (txn.isPhantom) return 0
+  if (txn.type !== 'expense' || !txn.shares) return txn.amount
+  const direct = txn.shares.filter((s) => s.personId !== null && s.paidDirectly).reduce((sum, s) => sum + s.amount, 0)
+  return Math.max(0, round2(txn.amount - direct))
 }
 
 // A part of the bill in the base currency, at the rate the bill was recorded at
@@ -119,7 +131,10 @@ export function receivables(transactions: SharedTxn[]): Debt[] {
     if (expense.type !== 'expense' || expense.isPhantom || expense.isSettlement || !expense.shares) continue
     for (const personId of new Set(expense.shares.map((s) => s.personId))) {
       if (personId === null) continue
-      const owed = shareOf(expense, personId)
+      // What they paid themselves isn't owed
+      const owed = round2(
+        expense.shares.filter((s) => s.personId === personId && !s.paidDirectly).reduce((sum, s) => sum + s.amount, 0)
+      )
       if (owed <= 0) continue
       const settled = round2(
         txns

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   countedAmount,
   isOrdinaryIncome,
+  paidFromAccount,
   payables,
   personalShare,
   receivables,
@@ -95,6 +96,31 @@ test('F: changing or deleting a bill updates what is owed and what was spent', (
   // The bill deleted: nothing is owed, and the money that came back is still a reimbursement
   assert.deepEqual(receivables([back]), [])
   assert.equal(sharingReport([back], RANGE).totals.ordinaryIncome, 0)
+})
+
+test('a friend paying their own share at the till: only the user’s part leaves the account, nothing is owed', () => {
+  const bill = txn({ amount: 30_000, shares: [{ personId: null, amount: 21_000 }, { personId: 'friend', amount: 9_000, paidDirectly: true }] })
+  assert.equal(paidFromAccount(bill), 21_000)
+  assert.equal(countedAmount(bill), 21_000)
+  assert.deepEqual(receivables([bill]), [])
+  const r = sharingReport([bill], RANGE)
+  assert.equal(r.spending.gross, 30_000)
+  assert.equal(r.spending.personal, 21_000)
+  assert.equal(r.totals.owedToMe, 0)
+  // One friend paid themselves, another owes: only the second is a debt
+  const mixed = txn({
+    amount: 30_000,
+    shares: [
+      { personId: null, amount: 10_000 },
+      { personId: 'a', amount: 10_000, paidDirectly: true },
+      { personId: 'b', amount: 10_000 },
+    ],
+  })
+  assert.equal(paidFromAccount(mixed), 20_000)
+  assert.deepEqual(
+    receivables([mixed]).map((d) => [d.personId, d.outstanding]),
+    [['b', 10_000]]
+  )
 })
 
 test('the user owes their share of a bill someone else paid and asked back', () => {

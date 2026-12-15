@@ -1034,7 +1034,7 @@
     "splitSummary_few": "Вы {{mine}} · +{{count}} человека",
     "splitSummary_many": "Вы {{mine}} · +{{count}} человек",
     "splitSummary_other": "Вы {{mine}} · +{{count}} человека",
-    "splitHint": "Вашей тратой считается только ваша доля. Доли других — долг вам, пока не вернут.",
+    "splitHint": "Вашей тратой считается только ваша доля. Нажмите под именем: заплатил человек свою часть сам или должен её вам.",
     "shareOf": "Доля: {{name}}",
     "removeFromSplit": "Убрать {{name}}",
     "equally": "Поровну",
@@ -1135,6 +1135,12 @@
     "deleteLinked_one": "Связанный с ним {{count}} возврат тоже удалится.",
     "deleteLinked_few": "Связанные с ним {{count}} возврата тоже удалятся.",
     "deleteLinked_many": "Связанные с ним {{count}} возвратов тоже удалятся.",
-    "deleteLinked_other": "Связанные с ним {{count}} возврата тоже удалятся."
+    "deleteLinked_other": "Связанные с ним {{count}} возврата тоже удалятся.",
+    "paidThemselves": "Заплатил(а) сам(а)",
+    "owesYouToggle": "Должен(на) вам",
+    "splitSummaryDirect_one": "Вы {{mine}} · +{{count}} платил(а) сам(а)",
+    "splitSummaryDirect_few": "Вы {{mine}} · +{{count}} платили сами",
+    "splitSummaryDirect_many": "Вы {{mine}} · +{{count}} платили сами",
+    "splitSummaryDirect_other": "Вы {{mine}} · +{{count}} платили сами"
   }
 }
