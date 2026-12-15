@@ -34,6 +34,7 @@ import { useCategoryStore } from '@/store/categoryStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useRecurringStore } from '@/store/recurringStore'
 import { useVehicleStore } from '@/store/vehicleStore'
+import { usePeopleStore } from '@/store/peopleStore'
 import { useTemplateStore } from '@/store/templateStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { useRatesStore } from '@/store/ratesStore'
@@ -208,7 +209,8 @@ export const SettingsPage: React.FC = () => {
       transactions,
       // No category (or subcategory) is an empty cell, not "Other"
       (categoryId) => (categoryId ? getCategoryName(categories.find((c) => c.id === categoryId), t) : ''),
-      (accountId) => accounts.find((a) => a.id === accountId)?.name ?? ''
+      (accountId) => accounts.find((a) => a.id === accountId)?.name ?? '',
+      (personId) => (personId ? usePeopleStore.getState().people.find((p) => p.id === personId)?.name ?? '' : '')
     )
     toast.success(t('settings.exportDone'))
   }

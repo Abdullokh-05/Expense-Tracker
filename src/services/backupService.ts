@@ -13,6 +13,7 @@ import type {
   WishlistItem,
 } from '@/types'
 import { todayDate } from '@/lib/utils'
+import { personalShare } from '@/lib/sharing'
 
 function downloadFile(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType })
@@ -39,11 +40,18 @@ function csvCell(value: string | number | null): string {
 export function exportTransactionsToCSV(
   transactions: Transaction[],
   getCategoryLabel: (categoryId: string | null) => string,
-  getAccountLabel: (accountId: string | null) => string
+  getAccountLabel: (accountId: string | null) => string,
+  getPersonLabel: (personId: string | null | undefined) => string = () => ''
 ): void {
   // Subcategory sits next to its category; Paid by is filled only for phantom expenses
-  // (paid by someone else, so no account)
-  const headers = ['Date', 'Type', 'Amount', 'Currency', 'Amount (Base)', 'Category', 'Subcategory', 'Account', 'To Account', 'Note', 'Status', 'Paid by']
+  // (paid by someone else, so no account). My share is what of an expense was the user's
+  // (the whole of it unless split); Split with lists the others' shares. Kind tells money in
+  // apart (support, reimbursement, loan…) and marks paying someone back; Person is who it
+  // came from or went to.
+  const headers = [
+    'Date', 'Type', 'Amount', 'Currency', 'Amount (Base)', 'Category', 'Subcategory', 'Account', 'To Account', 'Note', 'Status', 'Paid by',
+    'My share', 'Split with', 'Kind', 'Person',
+  ]
   const rows = transactions.map((t) => [
     t.date,
     t.type,
@@ -56,7 +64,14 @@ export function exportTransactionsToCSV(
     getAccountLabel(t.toAccountId),
     t.note,
     t.status,
-    t.isPhantom ? (t.paidBy ?? '') : '',
+    t.isPhantom ? (getPersonLabel(t.payerId) || t.paidBy || '') : '',
+    t.type === 'expense' ? personalShare(t) : '',
+    (t.shares ?? [])
+      .filter((s) => s.personId !== null)
+      .map((s) => `${getPersonLabel(s.personId) || '?'} ${s.amount}`)
+      .join('; '),
+    t.isSettlement ? 'payback' : t.type === 'income' ? (t.incomeKind ?? 'income') : '',
+    getPersonLabel(t.personId),
   ])
 
   const csvContent = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')
