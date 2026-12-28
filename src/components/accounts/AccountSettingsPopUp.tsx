@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Archive, Coins, Gift, Pencil, Scale, Sigma, Star, Trash2 } from 'lucide-react'
+import { Archive, Coins, Gift, Hash, Pencil, Scale, Sigma, Star, Trash2 } from 'lucide-react'
 import type { AccountType } from '@/types'
 import { useAppStore } from '@/store/appStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { useUiStore } from '@/store/uiStore'
 import { useConverter } from '@/store/ratesStore'
-import { ACCOUNT_COLORS, TYPE_COLORS, accountColor, accountLook, accountTypeLabel, getAccountBalances } from '@/lib/accounts'
+import { ACCOUNT_COLORS, TYPE_COLORS, accountColor, accountLook, accountTypeLabel, getAccountBalances, cardDigits, cleanLast4 } from '@/lib/accounts'
 import { formatAmount, MASK, parseMoneyInput, roundMoney, sanitizeMoneyInput } from '@/lib/utils'
 import { SUPPORTED_CURRENCIES } from '@/lib/constants'
 import { PopUp } from '@/components/ui/PopUp'
@@ -25,7 +25,7 @@ interface AccountSettingsPopUpProps {
   onClose: () => void
 }
 
-type Section = 'name' | 'look' | 'balance' | 'currency'
+type Section = 'name' | 'last4' | 'look' | 'balance' | 'currency'
 
 // Tap an account card: everything about one account. Each change saves straight away.
 export const AccountSettingsPopUp: React.FC<AccountSettingsPopUpProps> = ({ accountId, onClose }) => {
@@ -40,6 +40,7 @@ export const AccountSettingsPopUp: React.FC<AccountSettingsPopUpProps> = ({ acco
   const [open, setOpen] = useState<Section | null>(null)
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
+  const [last4, setLast4] = useState('')
 
   const balance = useMemo(
     () => (account ? getAccountBalances([account], transactions, base, convert)[account.id] ?? 0 : 0),
@@ -52,7 +53,9 @@ export const AccountSettingsPopUp: React.FC<AccountSettingsPopUpProps> = ({ acco
   useEffect(() => {
     if (!accountId) return
     setOpen(null)
-    setName(useAccountStore.getState().accounts.find((a) => a.id === accountId)?.name ?? '')
+    const opened = useAccountStore.getState().accounts.find((a) => a.id === accountId)
+    setName(opened?.name ?? '')
+    setLast4(opened?.last4 ?? '')
   }, [accountId])
 
   if (!account) return <PopUp isOpen={false} onClose={onClose} />
@@ -72,13 +75,25 @@ export const AccountSettingsPopUp: React.FC<AccountSettingsPopUpProps> = ({ acco
     else setName(account.name)
   }
 
+  // The digits save when the field is left: all four, or none to clear them
+  const commitLast4 = () => {
+    if (last4 === (account.last4 ?? '')) return
+    if (last4.length === 4 || last4 === '') save({ last4: last4 || null })
+    else {
+      toast.error(t('acct.last4Short'))
+      setLast4(account.last4 ?? '')
+    }
+  }
+
   const close = () => {
     commitName()
+    commitLast4()
     onClose()
   }
 
   const toggle = (section: Section) => {
     if (open === 'name') commitName()
+    if (open === 'last4') commitLast4()
     if (section === 'balance' && open !== 'balance') setTarget(String(balance))
     setOpen(open === section ? null : section)
   }
@@ -162,6 +177,40 @@ export const AccountSettingsPopUp: React.FC<AccountSettingsPopUpProps> = ({ acco
             </div>
           )}
         </div>
+
+        {account.type !== 'cash' && (
+          <div className="pbox">
+            <Row
+              icon={<Hash size={18} strokeWidth={1.75} />}
+              title={t('acct.last4')}
+              value={cardDigits(account) || t('acct.last4None')}
+              chevron={open === 'last4' ? 'open' : true}
+              expanded={open === 'last4'}
+              onClick={() => toggle('last4')}
+            />
+            {open === 'last4' && (
+              <div className="pbox-exp">
+                <span className="input">
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={last4}
+                    placeholder="4821"
+                    aria-label={t('acct.last4')}
+                    enterKeyHint="done"
+                    autoFocus
+                    onChange={(e) => setLast4(cleanLast4(e.target.value))}
+                    onBlur={commitLast4}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                  />
+                </span>
+                <span className="help">{t('acct.last4Hint')}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="pbox">
           <Row

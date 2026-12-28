@@ -7,7 +7,7 @@ import { useTransactionStore } from '@/store/transactionStore'
 import { useWishlistStore } from '@/store/wishlistStore'
 import { useConverter } from '@/store/ratesStore'
 import { formatAmount, formatDate, MASK, roundMoney } from '@/lib/utils'
-import { activeAccounts, getAccountBalances } from '@/lib/accounts'
+import { accountFullName, activeAccounts, getAccountBalances } from '@/lib/accounts'
 import { allocateSavings, importanceKey } from '@/lib/wishlist'
 import { WishSheet } from '@/components/wishlist/WishSheet'
 import { BuySheet } from '@/components/wishlist/BuySheet'
@@ -130,7 +130,7 @@ export const WishlistPage: React.FC = () => {
         >
           <option value="">{t('wishlist.noSavingsAccount')}</option>
           {accounts.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
+            <option key={a.id} value={a.id}>{accountFullName(a)}</option>
           ))}
         </Select>
       </section>

@@ -7,7 +7,7 @@ import { useAccountStore } from '@/store/accountStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { useRatesStore, useConverter } from '@/store/ratesStore'
 import { useUiStore } from '@/store/uiStore'
-import { getAccountBalances, sumBalances } from '@/lib/accounts'
+import { accountFullName, getAccountBalances, sumBalances } from '@/lib/accounts'
 import { findCustomRate, formatRateLine, rateBetween } from '@/lib/rates'
 import { formatListAmount, formatShortDate, MASK, moneyParts } from '@/lib/utils'
 import { PageHeader, GlassIconButton } from '@/components/layout/PageHeader'
@@ -178,7 +178,7 @@ export const AccountsPage: React.FC = () => {
                   </span>
                   <span className="prow-main">
                     <span className="prow-title">
-                      <span>{account.name}</span>
+                      <span>{accountFullName(account)}</span>
                     </span>
                     <span className="prow-sub">
                       {t('accounts.archivedOn', {

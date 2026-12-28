@@ -5,7 +5,7 @@ import type { AccountType } from '@/types'
 import { useAppStore } from '@/store/appStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useConverter } from '@/store/ratesStore'
-import { ACCOUNT_COLORS, TYPE_COLORS } from '@/lib/accounts'
+import { ACCOUNT_COLORS, cleanLast4, TYPE_COLORS } from '@/lib/accounts'
 import { currencySymbol, parseMoneyInput, sanitizeMoneyInput } from '@/lib/utils'
 import { SUPPORTED_CURRENCIES } from '@/lib/constants'
 import { PopUp } from '@/components/ui/PopUp'
@@ -32,6 +32,7 @@ export const NewAccountPopUp: React.FC<NewAccountPopUpProps> = ({ isOpen, onClos
   const [type, setType] = useState<AccountType>('card')
   const [currency, setCurrency] = useState(settings.baseCurrency)
   const [start, setStart] = useState('')
+  const [last4, setLast4] = useState('')
   // Follows the type until the user picks one
   const [color, setColor] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -42,6 +43,7 @@ export const NewAccountPopUp: React.FC<NewAccountPopUpProps> = ({ isOpen, onClos
     setType('card')
     setCurrency(useAppStore.getState().settings.baseCurrency)
     setStart('')
+    setLast4('')
     setColor(null)
   }, [isOpen])
 
@@ -60,6 +62,10 @@ export const NewAccountPopUp: React.FC<NewAccountPopUpProps> = ({ isOpen, onClos
       toast.error(t('accounts.balanceInvalid'))
       return
     }
+    if (type !== 'cash' && last4 && last4.length !== 4) {
+      toast.error(t('acct.last4Short'))
+      return
+    }
     setSaving(true)
     try {
       await addAccount({
@@ -69,6 +75,7 @@ export const NewAccountPopUp: React.FC<NewAccountPopUpProps> = ({ isOpen, onClos
         currency,
         startingBalance,
         color: shownColor,
+        ...(type !== 'cash' && last4 ? { last4 } : {}),
         includeInTotal: true,
         isWishlistFund: false,
         isDefault: false,
@@ -118,6 +125,22 @@ export const NewAccountPopUp: React.FC<NewAccountPopUpProps> = ({ isOpen, onClos
           <span className="field-label">{t('accounts.type')}</span>
           <SegmentedControl label={t('accounts.type')} options={types} value={type} onChange={setType} />
         </div>
+
+        {type !== 'cash' && (
+          <label className="field">
+            <span className="field-label">{t('acct.last4')}</span>
+            <span className="input">
+              <input
+                inputMode="numeric"
+                autoComplete="off"
+                value={last4}
+                placeholder="4821"
+                onChange={(e) => setLast4(cleanLast4(e.target.value))}
+              />
+            </span>
+            <span className="help">{t('acct.last4Hint')}</span>
+          </label>
+        )}
 
         <div className="field">
           <label className="field-label" htmlFor="new-account-currency">{t('accounts.currency')}</label>

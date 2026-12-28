@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import type { Refuel, Vehicle } from '@/types'
 import { useAccountStore } from '@/store/accountStore'
 import { useVehicleStore } from '@/store/vehicleStore'
+import { accountFullName } from '@/lib/accounts'
 import { litersFor, odometerBounds } from '@/lib/fuel'
 import { currencySymbol, formatNumber, parseMoneyInput, roundMoney, sanitizeMoneyInput, todayDate } from '@/lib/utils'
 import { PopUp } from '@/components/ui/PopUp'
@@ -235,7 +236,7 @@ export const RefuelPopUp: React.FC<RefuelPopUpProps> = ({ isOpen, onClose, vehic
                 <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {accountFullName(a)}
                     </option>
                   ))}
                 </select>

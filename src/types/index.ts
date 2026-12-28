@@ -111,6 +111,8 @@ export interface Account {
   isWishlistFund: boolean
   // The card colour; accounts made before colours existed use their type's colour
   color?: string
+  // The last 4 digits of the card, to tell cards apart (never the whole number)
+  last4?: string | null
   // The one account new entries start on
   isDefault?: boolean
   isArchived: boolean

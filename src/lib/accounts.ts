@@ -111,6 +111,21 @@ export function paymentMethodOf(account: Account): PaymentMethod {
   return account.type === 'cash' ? 'cash' : 'card'
 }
 
+// "•• 4821" for a card whose last 4 digits are known; cash has no number
+export function cardDigits(account: Account): string {
+  return account.last4 && account.type !== 'cash' ? `•• ${account.last4}` : ''
+}
+
+// "Visa •• 4821": the name where an account is picked or listed
+export function accountFullName(account: Account): string {
+  return [account.name, cardDigits(account)].filter(Boolean).join(' ')
+}
+
+// What is typed for the last 4 digits: digits only, at most four
+export function cleanLast4(text: string): string {
+  return text.replace(/\D/g, '').slice(0, 4)
+}
+
 // "Card", "Cash" or "Savings" in the UI language
 export function accountTypeLabel(type: AccountType, t: TFunction): string {
   return t(type === 'cash' ? 'accounts.typeCash' : type === 'savings' ? 'accounts.typeSavings' : 'accounts.typeCard')

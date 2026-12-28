@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/appStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useCategoryStore } from '@/store/categoryStore'
 import { useRecurringStore } from '@/store/recurringStore'
+import { accountFullName } from '@/lib/accounts'
 import { getCategoryKind, getCategoryName, sortCategories, subcategoriesOf } from '@/lib/categories'
 import { remindLead } from '@/lib/notifications'
 import { addToCalendar } from '@/lib/calendar'
@@ -218,7 +219,7 @@ export const PlannedPaymentPopUp: React.FC<PlannedPaymentPopUpProps> = ({ isOpen
                   <option value="">{t('planned.accountOnDay')}</option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {accountFullName(a)}
                     </option>
                   ))}
                 </select>

@@ -5,7 +5,7 @@ import { useAppStore } from '@/store/appStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useCategoryStore } from '@/store/categoryStore'
 import { useTemplateStore } from '@/store/templateStore'
-import { activeAccounts } from '@/lib/accounts'
+import { accountFullName, activeAccounts } from '@/lib/accounts'
 import { getCategoryName } from '@/lib/categories'
 import { currencyName } from '@/lib/rates'
 import { formatListAmount } from '@/lib/utils'
@@ -159,7 +159,7 @@ export const DefaultAccountPopUp: React.FC<PopUpProps> = ({ isOpen, onClose }) =
           <ChoiceRow key={account.id} selected={current === account.id} onClick={() => pick(account.id)}>
             <span className="prow-main">
               <span className="prow-title">
-                <span>{account.name}</span>
+                <span>{accountFullName(account)}</span>
               </span>
               <span className="prow-sub">{account.currency}</span>
             </span>

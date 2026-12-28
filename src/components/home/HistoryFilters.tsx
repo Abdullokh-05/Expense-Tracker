@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDownUp, CalendarDays, Check, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw, Wallet } from 'lucide-react'
 import type { Account, Category, TransactionType } from '@/types'
+import { accountFullName } from '@/lib/accounts'
 import { getCategoryKind, getCategoryName, sortCategories, subcategoriesOf } from '@/lib/categories'
 import { currencySymbol, formatShortDate, sanitizeMoneyInput } from '@/lib/utils'
 import { PopUp } from '@/components/ui/PopUp'
@@ -244,7 +245,7 @@ export const HistoryFilters: React.FC<HistoryFiltersProps> = ({
             aria-current={filter.accountId === account.id || undefined}
             onClick={choose(() => onChange({ accountId: account.id }))}
           >
-            <span className="frow-title">{account.name}</span>
+            <span className="frow-title">{accountFullName(account)}</span>
             {filter.accountId === account.id && check}
           </button>
         ))}

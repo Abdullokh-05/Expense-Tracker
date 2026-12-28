@@ -14,7 +14,7 @@ import { PopUp } from '@/components/ui/PopUp'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Input'
 import { toast } from '@/components/ui/Toast'
-import { paymentMethodOf } from '@/lib/accounts'
+import { accountFullName, paymentMethodOf } from '@/lib/accounts'
 
 interface BuySheetProps {
   // The wish being bought; null keeps the sheet closed
@@ -160,7 +160,7 @@ export const BuySheet: React.FC<BuySheetProps> = ({ item, onClose }) => {
           <div className="grid grid-cols-2 gap-3">
             <Select id="buy-account-select" label={t('wishlist.paidFrom')} value={accountId} onChange={(e) => handleAccountChange(e.target.value)}>
               {accounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
+                <option key={a.id} value={a.id}>{accountFullName(a)}</option>
               ))}
             </Select>
             <Input

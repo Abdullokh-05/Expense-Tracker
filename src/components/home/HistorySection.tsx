@@ -8,6 +8,7 @@ import { useTransactionStore } from '@/store/transactionStore'
 import { useCategoryStore } from '@/store/categoryStore'
 import { useAccountStore } from '@/store/accountStore'
 import { useUiStore } from '@/store/uiStore'
+import { accountFullName } from '@/lib/accounts'
 import { getCategoryName } from '@/lib/categories'
 import { formatListAmount, formatShortDate } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
@@ -88,7 +89,7 @@ export const HistorySection: React.FC<HistorySectionProps> = ({ monthRange, mont
     tokens.push({ key: 'category', label: `${category.icon} ${getCategoryName(category, t)}`, clear: () => changeFilter({ categoryId: '' }) })
   }
   const account = accounts.find((a) => a.id === filter.accountId)
-  if (account) tokens.push({ key: 'account', label: account.name, clear: () => changeFilter({ accountId: '' }) })
+  if (account) tokens.push({ key: 'account', label: accountFullName(account), clear: () => changeFilter({ accountId: '' }) })
   if (filter.min || filter.max) {
     const show = (text: string) => {
       const value = parseFloat(text.replace(/\s/g, '').replace(',', '.'))

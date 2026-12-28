@@ -8,7 +8,7 @@ import { usePeopleStore } from '@/store/peopleStore'
 import { useTransactionStore } from '@/store/transactionStore'
 import { getConverter } from '@/store/ratesStore'
 import { getCategoryName } from '@/lib/categories'
-import { paymentMethodOf } from '@/lib/accounts'
+import { accountFullName, paymentMethodOf } from '@/lib/accounts'
 import { payables, receivables, type Debt } from '@/lib/sharing'
 import { formatAmount, formatShortDate, parseMoneyInput, roundMoney, sanitizeMoneyInput, todayDate } from '@/lib/utils'
 import { PopUp } from '@/components/ui/PopUp'
@@ -160,7 +160,7 @@ export const PersonPopUp: React.FC<PersonPopUpProps> = ({ isOpen, onClose, perso
               <select value={payAccountId} aria-label={t('transaction.account')} onChange={(e) => setPayAccountId(e.target.value)}>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {accountFullName(a)}
                   </option>
                 ))}
               </select>

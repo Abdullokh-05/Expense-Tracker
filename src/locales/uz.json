@@ -573,7 +573,11 @@
     "untitled": "Nomsiz hisob",
     "delete": "Hisobni o‘chirish",
     "deleteSub": "Unda birorta ham yozuv yo‘q, shuning uchun uni butunlay o‘chirish mumkin.",
-    "deleted": "Hisob o‘chirildi"
+    "deleted": "Hisob o‘chirildi",
+    "last4": "Oxirgi 4 raqam",
+    "last4None": "Kiritilmagan",
+    "last4Hint": "Ixtiyoriy: faqat kartalarni ajratish uchun. To‘liq raqamni kiritmang.",
+    "last4Short": "4 ta raqamning hammasini kiriting"
   },
   "colors": {
     "blue": "Ko'k",

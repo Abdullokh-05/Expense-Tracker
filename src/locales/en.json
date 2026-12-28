@@ -573,7 +573,11 @@
     "untitled": "Untitled account",
     "delete": "Delete account",
     "deleteSub": "Nothing was recorded on it, so it can go for good.",
-    "deleted": "Account deleted"
+    "deleted": "Account deleted",
+    "last4": "Last 4 digits",
+    "last4None": "Not set",
+    "last4Hint": "Optional, only to tell your cards apart. Never enter the whole number.",
+    "last4Short": "Enter all 4 digits"
   },
   "colors": {
     "blue": "Blue",

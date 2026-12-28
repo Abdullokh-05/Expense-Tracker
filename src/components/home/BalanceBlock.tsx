@@ -20,7 +20,7 @@ import { useAccountStore } from '@/store/accountStore'
 import { useConverter } from '@/store/ratesStore'
 import { useUiStore } from '@/store/uiStore'
 import { useVehicleStore } from '@/store/vehicleStore'
-import { accountColor, activeAccounts, getAccountBalances, sumBalances, totalScope } from '@/lib/accounts'
+import { accountFullName, accountColor, activeAccounts, getAccountBalances, sumBalances, totalScope } from '@/lib/accounts'
 import { confirmedInRange, sumByType } from '@/lib/analytics'
 import {
   formatAmount,
@@ -189,14 +189,14 @@ export const BalanceBlock: React.FC<BalanceBlockProps> = ({
                     type="button"
                     role="listitem"
                     className={`acc${off ? ' off' : ''}`}
-                    aria-label={`${account.name}, ${masked ? t('home.amountHidden') : formatAmount(balance, account.currency)}${off ? `, ${t('accounts.notCounted')}` : ''}, ${t('home.openAccountSettings')}`}
+                    aria-label={`${accountFullName(account)}, ${masked ? t('home.amountHidden') : formatAmount(balance, account.currency)}${off ? `, ${t('accounts.notCounted')}` : ''}, ${t('home.openAccountSettings')}`}
                     onClick={() => onOpenAccount(account)}
                   >
                     <span className="bcard-ico" style={{ '--c': accountColor(account) } as React.CSSProperties} aria-hidden="true">
                       <AccountIcon account={account} />
                     </span>
                     <span className="acc-main">
-                      <span className="acc-name">{account.name}</span>
+                      <span className="acc-name">{accountFullName(account)}</span>
                       {off && <span className="t-cap">{t('accounts.notCounted')}</span>}
                     </span>
                     <span className="acc-end">

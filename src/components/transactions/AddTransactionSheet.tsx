@@ -47,7 +47,7 @@ import { useUiStore } from '@/store/uiStore'
 import { useConverter, useRatesStore } from '@/store/ratesStore'
 import { suggestCategory } from '@/db/operations'
 import { frequentCategories, getCategoryKind, getCategoryName, subcategoriesOf } from '@/lib/categories'
-import { accountColor, accountLook, accountTypeLabel, getAccountBalances, paymentMethodOf } from '@/lib/accounts'
+import { accountFullName, accountColor, accountLook, accountTypeLabel, getAccountBalances, paymentMethodOf } from '@/lib/accounts'
 import { formatRateLine } from '@/lib/rates'
 import { useWideScreen } from '@/lib/useWideScreen'
 import {
@@ -1332,7 +1332,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 </span>
               }
               title={t('transaction.account')}
-              value={account?.name ?? t('add.required')}
+              value={account ? accountFullName(account) : t('add.required')}
               tone={account ? undefined : 'req'}
               onClick={() => openView('account')}
             />
@@ -1616,7 +1616,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 <AccountIcon account={item} size={17} />
               </span>
               <span className="frow-main">
-                <span className="frow-title">{item.name}</span>
+                <span className="frow-title">{accountFullName(item)}</span>
                 <span className="frow-sub">
                   {accountTypeLabel(accountLook(item), t)} · {masked ? MASK : formatAmount(balances[item.id] ?? 0, item.currency)}
                 </span>
@@ -1955,7 +1955,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({
                 <option value="direct">{t('share.noAccount')}</option>
                 {returnAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {t('share.returnedInto', { account: a.name })}
+                    {t('share.returnedInto', { account: accountFullName(a) })}
                   </option>
                 ))}
                 <option value="later">{t('share.willReturn')}</option>

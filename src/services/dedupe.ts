@@ -63,6 +63,7 @@ export async function mergeDuplicates(userId: string): Promise<number> {
     const keeper = keeperOf(group)
     for (const dupe of group.filter((a) => a.id !== keeper.id)) {
       if ((uses.get(dupe.id) ?? 0) > 0 || dupe.startingBalance !== 0) continue
+      if (dupe.last4 && dupe.last4 !== keeper.last4) continue
       // Planned payments and templates set on the empty copy now use the kept one
       await repoint(db.recurringTransactions, 'recurring_transactions', 'recurringTransactions', userId, (r: RecurringTransaction) => r.accountId === dupe.id, { accountId: keeper.id }, now)
       await repoint(db.templates, 'templates', 'templates', userId, (r: TransactionTemplate) => r.accountId === dupe.id, { accountId: keeper.id }, now)

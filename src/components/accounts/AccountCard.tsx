@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Banknote, CreditCard, Ellipsis, PiggyBank } from 'lucide-react'
 import type { Account } from '@/types'
 import type { Converter } from '@/lib/accounts'
-import { accountColor, accountLook, accountTypeLabel } from '@/lib/accounts'
+import { accountColor, accountFullName, accountLook, accountTypeLabel, cardDigits } from '@/lib/accounts'
 import { formatAmount, MASK, moneyParts } from '@/lib/utils'
 
 const TYPE_ICONS = { card: CreditCard, cash: Banknote, savings: PiggyBank }
@@ -70,7 +70,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const inBase = account.currency === baseCurrency ? null : convert(balance, account.currency, baseCurrency)
   const kind = `${accountTypeLabel(accountLook(account), t)} · ${account.currency}`
   const label = [
-    account.name,
+    accountFullName(account),
     masked ? t('home.amountHidden') : formatAmount(balance, account.currency),
     off ? t('accounts.notCounted') : null,
     position ? `(${position})` : null,
@@ -85,7 +85,8 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         <span className="bcard-ico">
           <AccountIcon account={account} />
         </span>
-        <span>{account.name}</span>
+        <span className="bcard-title">{account.name}</span>
+        {cardDigits(account) && <span className="card-digits">{cardDigits(account)}</span>}
       </span>
       <span className="bcard-more" aria-hidden="true">
         <Ellipsis size={18} strokeWidth={1.75} />

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, TriangleAlert } from 'lucide-react'
 import type { Account } from '@/types'
 import { AccountIcon } from '@/components/accounts/AccountCard'
-import { accountColor, accountLook, accountTypeLabel } from '@/lib/accounts'
+import { accountColor, accountLook, accountTypeLabel, cardDigits } from '@/lib/accounts'
 import { formatAmount, MASK } from '@/lib/utils'
 
 interface TransferCardsProps {
@@ -133,7 +133,7 @@ const TransferSide: React.FC<SideProps> = ({ role, accounts, selectedId, onPick,
                   <span className="tcard-name">
                     <span className="tcard-title">{account.name}</span>
                     <span className="tcard-kind">
-                      {accountTypeLabel(accountLook(account), t)} · {account.currency}
+                      {[cardDigits(account), accountTypeLabel(accountLook(account), t), account.currency].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </div>
